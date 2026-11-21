@@ -1,0 +1,30 @@
+# Every CommonLibSSE-NG function Renzo-AutoWheel calls that could resolve an Address Library ID.
+# Virtual calls (CastSpellImmediate, GetMagicCaster, ModActorValue, GetActorValue, GetSpellType,
+# GetDelivery, GetCastingType, GetEquipSlot, GetCurrentShoutLevel) go through the vtable: no ID.
+PlayerCharacter::GetSingleton
+ActorEquipManager::GetSingleton
+ActorEquipManager::EquipShout
+ActorEquipManager::EquipSpell
+UI::GetSingleton
+UI::GameIsPaused
+UI::IsMenuOpen
+UIMessageQueue::GetSingleton
+UIMessageQueue::AddMessage
+CrosshairPickData::GetSingleton
+SendHUDMessage::ShowHUDMessage
+MagicItem::CalculateMagickaCost
+TESForm::GetAllForms
+TESForm::LookupByID
+TESForm::GetFile
+TESForm::GetName
+Actor::GetActorBase
+Actor::GetRace
+Actor::IsDead
+Actor::GetActorRuntimeData
+TESObjectREFR::GetBaseObject
+ButtonEvent::IsDown
+ButtonEvent::IsUp
+ButtonEvent::IsPressed
+InputEvent::AsButtonEvent
+MagicItem::CalculateCost
+TESNPC::GetRace
