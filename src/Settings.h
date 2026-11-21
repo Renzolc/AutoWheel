@@ -24,6 +24,14 @@ namespace AW
         bool includeLesserPowers{ true };
         bool includeSpells{ false };
 
+        // Favorites (0.2.2): items / magic from the vanilla Favorites menu
+        bool includeFavorites{ false };  // off by default; turn on in the options page or the SMF page
+        bool favoritesMagic{ true };     // favorited spells, powers, shouts
+        bool favoritesItems{ true };     // favorited weapons, armour, potions, food, scrolls, ammo, torches
+        bool favoritesDedupe{ true };    // skip favorites already on the wheel from detection
+        bool favoritesFirst{ true };     // Favorites group before (true) or after (false) the mod groups
+        int  favoritesHand{ 0 };         // weapons / scrolls / favorited spells: 0 right, 1 left, 2 both (spells only)
+
         // Casting
         bool autoCastGreaterPowers{ false };  // off until Alex decides; uses the engine's own once-a-day list
 

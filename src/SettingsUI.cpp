@@ -36,7 +36,7 @@ namespace AW::SettingsUI
                 const auto ref = FormRef::From(e.form);
                 const int pinIdx = ref ? static_cast<int>(std::ranges::find(lay.pinned, *ref) - lay.pinned.begin()) : -1;
                 list.push_back({
-                    { "name", e.name }, { "kind", KindName(e.kind) }, { "plugin", e.plugin },
+                    { "name", e.name }, { "kind", e.label }, { "favorite", e.favorite }, { "plugin", e.plugin },
                     { "id", ref ? std::format("{:06X}", ref->localID) : "" },
                     { "color", std::format("#{:02X}{:02X}{:02X}", e.color & 0xFF, (e.color >> 8) & 0xFF, (e.color >> 16) & 0xFF) },
                     { "pinned", ref && pinIdx < static_cast<int>(lay.pinned.size()) ? pinIdx : -1 },
@@ -173,11 +173,13 @@ namespace AW::SettingsUI
             using ButtonVec_t = bool (*)(const char*, V2);
             using SameLine_t = void (*)(float, float);
             using Sep_t = void (*)();
+            using Check_t = bool (*)(const char*, bool*);
             static auto mod = GetModuleHandleW(L"SKSEMenuFramework");
             static auto text = mod ? reinterpret_cast<Text_t>(GetProcAddress(mod, "igTextUnformatted")) : nullptr;
             static auto btn = mod ? reinterpret_cast<ButtonVec_t>(GetProcAddress(mod, "igButton")) : nullptr;
             static auto same = mod ? reinterpret_cast<SameLine_t>(GetProcAddress(mod, "igSameLine")) : nullptr;
             static auto sep = mod ? reinterpret_cast<Sep_t>(GetProcAddress(mod, "igSeparator")) : nullptr;
+            static auto check = mod ? reinterpret_cast<Check_t>(GetProcAddress(mod, "igCheckbox")) : nullptr;
             if (!text || !btn) {
                 return;
             }
@@ -208,6 +210,17 @@ namespace AW::SettingsUI
             if (btn("Clear##aw_pad", { 0.0f, 0.0f })) {
                 s.optionsGamepadKey = 0;
                 s.Save();
+            }
+            if (sep) sep();
+            if (check) {
+                bool fav = s.includeFavorites;
+                if (check("Add Favorites-menu items and magic to the wheel##aw_fav", &fav)) {
+                    s.includeFavorites = fav;
+                    s.Save();
+                    SKSE::GetTaskInterface()->AddTask([]() { Detector::Get().Rescan(); });
+                }
+            } else {
+                T(std::format("Favorites on the wheel: {} (includeFavorites in settings.json)", s.includeFavorites ? "on" : "off"));
             }
             const auto cap = Wheel::Capturing();
             const auto msg = Wheel::LastCaptureMessage();

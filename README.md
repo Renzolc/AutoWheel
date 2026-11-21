@@ -2,7 +2,7 @@
 
 SKSE radial menu for Skyrim SE/AE **1.7.104** that finds every power, lesser power, shout (and optionally spell) the player has, from any mod, and casts it the moment you pick it.
 
-Status: **0.2.1**
+Status: **0.2.2**
 
 ## What works in this build
 - Detection of powers / lesser powers / shouts / spells from the player's added spells, base actor list and race, rescanned on load, new game and every time the wheel opens (so things learned mid-game appear without a restart).
@@ -18,6 +18,8 @@ Status: **0.2.1**
 - **Layouts**: pins and hidden entries stored either globally (`layout.json`) or per save in the SKSE co-save (`RAWL`/`LAYT`), chosen with `layoutScope`. Form references are stored as plugin name + local ID so load-order changes are safe.
 
 - **Cast safety (0.2.1)**: one AutoWheel cast at a time with a configurable gap (default 400 ms) and at most one queued cast; casts are refused (with a notification and a log line) during killmoves/paired animations, ragdoll or knockdown, stagger, an ongoing shout, and by default while jumping/falling, mounted, sitting/in furniture, or mid attack/cast animation (swimming optional). Shouts go through the game's own shout animation path (equip to voice, `shoutStart`, hold for the word, `shoutRelease`) and the previous power/shout is put back afterwards; `animatedShouts: false` restores the 0.2.0 direct cast. Every cast, block, queue and drop is logged.
+
+- **Favorites (0.2.2, off by default)**: `includeFavorites` adds what you favorited in the vanilla Favorites menu as a gold "Favorite" group (first by default): spells/powers/shouts (`favoritesMagic`) and weapons, armour, potions, food, poisons, ingredients, scrolls, ammo and torches (`favoritesItems`). Duplicates of detected entries are skipped (`favoritesDedupe`). Picking an item equips it (one-handed weapons, scrolls and favorited spells to `favoritesHand`: right, left, or both for spells) or uses it (potions, food, poisons, ingredients). Equips go through the same lock/debounce, with only the killmove/ragdoll checks; favorited powers and shouts use the normal safe cast path. They count toward the slot limit and overflow onto further pages. Toggle in the options page or on the AutoWheel SMF page.
 
 ## Planned (next milestones)
 Magic menu display filter (scaffold only, scope pending), in-game verification.

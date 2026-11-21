@@ -7,7 +7,8 @@ namespace AW
         kShout,
         kGreaterPower,
         kLesserPower,
-        kSpell
+        kSpell,
+        kItem  // favorited inventory item (equip / use)
     };
 
     struct Entry
@@ -19,6 +20,8 @@ namespace AW
         std::string   plugin;  // originating plugin (first file that defines the form)
         std::uint32_t color{ 0xFFFFFFFF };  // ImGui ABGR
         int           pluginRank{ 0 };
+        bool          favorite{ false };  // came from the Favorites menu (own group)
+        std::string   label;              // type shown on the wheel / options page ("Shout", "Favorite: Weapon", ...)
     };
 
     // Finds every power / shout / spell the player currently has, from any mod.

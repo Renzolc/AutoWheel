@@ -87,7 +87,14 @@
       toggle("colorByMod", "Colour by source mod", "Each plugin keeps the same colour", drawPreview),
       group("Detected types"),
       toggle("includeShouts", "Shouts", null), toggle("includeGreaterPowers", "Greater powers", null),
-      toggle("includeLesserPowers", "Lesser powers", null), toggle("includeSpells", "Spells", "Off by default: spell lists are long"));
+      toggle("includeLesserPowers", "Lesser powers", null), toggle("includeSpells", "Spells", "Off by default: spell lists are long"),
+      group("Favorites menu"),
+      toggle("includeFavorites", "Add favorited items and magic", "Everything you favorite in the vanilla Favorites menu, in its own gold group"),
+      toggle("favoritesMagic", "Favorited spells, powers and shouts", null),
+      toggle("favoritesItems", "Favorited items", "Weapons, armour, potions, food, poisons, scrolls, ammo, torches"),
+      toggle("favoritesDedupe", "Skip favorites already on the wheel", null),
+      toggle("favoritesFirst", "Favorites group first", "Off: after the mod groups"),
+      choice("favoritesHand", "Hand for weapons, scrolls and favorited spells", "Both applies to spells only", [["Right", 0], ["Left", 1], ["Both", 2]]));
     $("hud-controls").replaceChildren(
       toggle("hudEnabled", "Show HUD widget", "Current shout or power with its cooldown"),
       slider("hudX", "Horizontal position", null, 0, 1, 0.01, (v) => Math.round(v * 100) + "%"),
@@ -210,7 +217,7 @@
     // Browser preview without the game.
     window.AutoWheel.load({ version: "dev", settings: { slots: 12, radius: 230, thickness: 95, openAnimMs: 120, colorByMod: true, mouseSensitivity: 1, invertMouseY: false,
       includeShouts: true, includeGreaterPowers: true, includeLesserPowers: true, includeSpells: false, autoCastGreaterPowers: false, openKey: 47, gamepadKey: 32,
-      gamepadHoldMs: 400, tapMs: 200, optionsKey: 0, optionsGamepadKey: 0, castDebounceMs: 400, blockMidair: true, blockSwimming: false, blockMounted: true, blockSitting: true, blockAttacking: true, animatedShouts: true, restoreVoiceSlot: true, hudEnabled: true, hudX: .86, hudY: .82, hudScale: 1, hudOpacity: .9, hudFadeSec: 4, hudShowCooldown: true, layoutScope: "global", magicFilter: "off" },
+      gamepadHoldMs: 400, tapMs: 200, optionsKey: 0, optionsGamepadKey: 0, castDebounceMs: 400, blockMidair: true, blockSwimming: false, blockMounted: true, blockSitting: true, blockAttacking: true, animatedShouts: true, restoreVoiceSlot: true, includeFavorites: false, favoritesMagic: true, favoritesItems: true, favoritesDedupe: true, favoritesFirst: true, favoritesHand: 0, hudEnabled: true, hudX: .86, hudY: .82, hudScale: 1, hudOpacity: .9, hudFadeSec: 4, hudShowCooldown: true, layoutScope: "global", magicFilter: "off" },
       layout: { pinned: [], excluded: [] },
       entries: [["Unrelenting Force", "Shout", "Skyrim.esm", "#d98c6b"], ["Highborn", "Power", "Skyrim.esm", "#d98c6b"], ["Instinct", "Lesser Power", "Campfire.esm", "#7fc28f"],
         ["Group Summon", "Lesser Power", "Horde.esp", "#8f9be0"]].map(([name, kind, plugin, color], i) => ({ name, kind, plugin, color, id: "00080" + i, pinned: -1, excluded: false })) }, "");

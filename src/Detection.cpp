@@ -93,7 +93,91 @@ namespace AW
             e.plugin = SourcePlugin(a_form);
             e.pluginRank = PluginRank(e.plugin);
             e.color = PluginColor(e.plugin);
+            e.label = KindName(a_kind);
             a_out.push_back(std::move(e));
+        }
+
+        constexpr std::uint32_t kFavoriteColor = 0xFF4DB8E6;  // gold (ABGR)
+
+        void AddFavorite(std::vector<Entry>& a_out, RE::TESForm* a_form, Kind a_kind, std::string a_label, std::string a_name)
+        {
+            if (!a_form || a_name.empty()) {
+                return;
+            }
+            const auto& s = Settings::Get();
+            for (const auto& e : a_out) {
+                if (e.formID == a_form->GetFormID() && (e.favorite || s.favoritesDedupe)) {
+                    return;
+                }
+            }
+            Entry e;
+            e.formID = a_form->GetFormID();
+            e.form = a_form;
+            e.kind = a_kind;
+            e.name = std::move(a_name);
+            e.plugin = SourcePlugin(a_form);
+            e.pluginRank = s.favoritesFirst ? -1 : 1000;
+            e.color = kFavoriteColor;
+            e.favorite = true;
+            e.label = "Favorite: " + a_label;
+            a_out.push_back(std::move(e));
+        }
+
+        const char* ItemLabel(RE::TESBoundObject* a_obj)
+        {
+            if (a_obj->IsWeapon()) return "Weapon";
+            if (a_obj->IsArmor()) return "Armor";
+            if (a_obj->IsAmmo()) return "Ammo";
+            if (auto* al = a_obj->As<RE::AlchemyItem>()) return al->IsFood() ? "Food" : (al->IsPoison() ? "Poison" : "Potion");
+            if (a_obj->Is(RE::FormType::Scroll)) return "Scroll";
+            if (a_obj->Is(RE::FormType::Ingredient)) return "Ingredient";
+            if (a_obj->Is(RE::FormType::Light)) return "Torch";
+            return nullptr;  // books, misc: not usable from the wheel
+        }
+
+        void AddFavorites(std::vector<Entry>& a_out, RE::PlayerCharacter* a_player)
+        {
+            const auto& s = Settings::Get();
+            if (!s.includeFavorites) {
+                return;
+            }
+            if (s.favoritesMagic) {
+                if (auto* mf = RE::MagicFavorites::GetSingleton()) {
+                    for (auto* f : mf->spells) {
+                        if (!f) {
+                            continue;
+                        }
+                        if (auto* sh = f->As<RE::TESShout>()) {
+                            AddFavorite(a_out, sh, Kind::kShout, "Shout", sh->GetName());
+                        } else if (auto* sp = f->As<RE::SpellItem>()) {
+                            using T = RE::MagicSystem::SpellType;
+                            const auto t = sp->GetSpellType();
+                            const Kind k = t == T::kPower ? Kind::kGreaterPower : t == T::kLesserPower ? Kind::kLesserPower : Kind::kSpell;
+                            if (t == T::kPower || t == T::kLesserPower || t == T::kSpell) {
+                                AddFavorite(a_out, sp, k, KindName(k), sp->GetName());
+                            }
+                        }
+                    }
+                }
+            }
+            if (s.favoritesItems) {
+                for (auto& [obj, data] : a_player->GetInventory()) {
+                    auto& [count, entry] = data;
+                    if (!obj || count <= 0 || !entry || !entry->IsFavorited()) {
+                        continue;
+                    }
+                    const char* label = ItemLabel(obj);
+                    if (!label) {
+                        continue;
+                    }
+                    const char* dn = entry->GetDisplayName();
+                    std::string name = dn && *dn ? dn : (obj->GetName() ? obj->GetName() : "");
+                    if (count > 1) {
+                        name += std::format(" ({})", count);
+                    }
+                    AddFavorite(a_out, obj, Kind::kItem, label, std::move(name));
+                }
+            }
         }
 
         void AddSpellList(std::vector<Entry>& a_out, const RE::TESSpellList::SpellData* a_data)
@@ -122,6 +206,7 @@ namespace AW
         case Kind::kShout: return "Shout";
         case Kind::kGreaterPower: return "Power";
         case Kind::kLesserPower: return "Lesser Power";
+        case Kind::kItem: return "Item";
         default: return "Spell";
         }
     }
@@ -156,9 +241,17 @@ namespace AW
             AddSpellList(found, race->actorEffects);
         }
 
-        // Smart sort: vanilla masters first, then by source plugin, then type, then name.
+        // 4) Favorites menu (optional), as their own group.
+        AddFavorites(found, player);
+
+        // Smart sort: Favorites group (first or last), vanilla masters, then by source plugin, then type, then name.
         std::ranges::sort(found, [](const Entry& a, const Entry& b) {
             if (a.pluginRank != b.pluginRank) return a.pluginRank < b.pluginRank;
+            if (a.favorite != b.favorite) return a.favorite;
+            if (a.favorite) {
+                if (a.kind != b.kind) return a.kind < b.kind;
+                return _stricmp(a.name.c_str(), b.name.c_str()) < 0;
+            }
             if (int c = _stricmp(a.plugin.c_str(), b.plugin.c_str()); c != 0) return c < 0;
             if (a.kind != b.kind) return a.kind < b.kind;
             return _stricmp(a.name.c_str(), b.name.c_str()) < 0;
@@ -166,7 +259,8 @@ namespace AW
 
         std::uint64_t sig = 1469598103934665603ull;
         for (const auto& e : found) {
-            sig = (sig ^ e.formID) * 1099511628211ull;
+            sig = (sig ^ e.formID ^ (e.favorite ? 0x80000000ull << 1 : 0)) * 1099511628211ull;
+            sig = (sig ^ std::hash<std::string>{}(e.name)) * 1099511628211ull;  // item counts change the label
         }
 
         std::scoped_lock l(m_lock);
@@ -174,7 +268,7 @@ namespace AW
         if (changed) {
             logger::info("detection: {} entries (was {})", found.size(), m_entries.size());
             for (const auto& e : found) {
-                logger::debug("  {:08X} {} [{}] {}", e.formID, e.name, KindName(e.kind), e.plugin);
+                logger::debug("  {:08X} {} [{}] {}", e.formID, e.name, e.label, e.plugin);
             }
         }
         m_entries = std::move(found);

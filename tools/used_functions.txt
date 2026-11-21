@@ -59,3 +59,28 @@ ID 68240 BSReadWriteLock::UnlockForWrite
 ID 69192 BSStringPool::GetEntry
 ID 69193 BSStringPool::GetEntry(wide)
 ID 69200 BSStringPool::Entry::release
+# 0.2.2 favorites
+MagicFavorites::GetSingleton
+TESObjectREFR::GetInventory
+TESObjectREFR::GetInventoryChanges
+InventoryChanges::InitLeveledItems
+InventoryEntryData::IsFavorited
+InventoryEntryData::GetDisplayName
+ExtraDataList::GetDisplayName
+ExtraTextDisplayData::GetDisplayName
+BGSDefaultObjectManager::GetObject
+TESObjectWEAP::GetWeaponType
+ActorEquipManager::EquipObject
+TESDataHandler::GetSingleton
+ID 13894 BGSDefaultObjectManager::GetSingleton
+TESObjectREFR::InitInventoryIfRequired
+TESObjectREFR::ForceInitInventoryChanges
+TESObjectREFR::GetContainer
+TESContainer::ForEachContainerObject
+InventoryEntryData::IsLeveled
+InventoryEntryData::GetObject
+ExtraDataList::GetByType
+InventoryChanges::GetNextUniqueID
+TESObjectREFR::MakeInventoryChanges
+InventoryChanges::InitFromContainerExtra
+InventoryChanges::InitScripts

@@ -70,7 +70,7 @@ namespace AW::Wheel
                 }
                 pick = g.entries[global];
             }
-            SKSE::GetTaskInterface()->AddTask([id = pick.formID, kind = pick.kind]() { Caster::Use(id, kind); });
+            SKSE::GetTaskInterface()->AddTask([id = pick.formID, kind = pick.kind, fav = pick.favorite]() { Caster::Use(id, kind, fav); });
         }
 
         void UpdateHover()
@@ -362,7 +362,7 @@ namespace AW::Wheel
             Smf::CircleFilled(dl, c, rIn - 6.0f * ui, WithAlpha(0xFF181818, 0.85f * t));
             if (hov >= 0 && hov < n) {
                 const auto& e = view[hov];
-                const std::string line2 = std::format("{} - {}", KindName(e.kind), e.plugin);
+                const std::string line2 = std::format("{} - {}", e.label, e.plugin);
                 const auto s1 = Smf::TextSize(e.name.c_str());
                 const auto s2 = Smf::TextSize(line2.c_str());
                 Smf::Text(dl, { c.x - s1.x * 0.5f, c.y - s1.y - 2.0f }, WithAlpha(0xFFFFFFFF, t), e.name.c_str());

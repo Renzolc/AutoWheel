@@ -23,6 +23,8 @@ namespace AW
             { "includeShouts", includeShouts }, { "includeGreaterPowers", includeGreaterPowers },
             { "includeLesserPowers", includeLesserPowers }, { "includeSpells", includeSpells },
             { "autoCastGreaterPowers", autoCastGreaterPowers },
+            { "includeFavorites", includeFavorites }, { "favoritesMagic", favoritesMagic }, { "favoritesItems", favoritesItems },
+            { "favoritesDedupe", favoritesDedupe }, { "favoritesFirst", favoritesFirst }, { "favoritesHand", favoritesHand },
             { "openKey", openKey }, { "gamepadKey", gamepadKey }, { "gamepadHoldMs", gamepadHoldMs }, { "tapMs", tapMs },
             { "optionsKey", optionsKey }, { "optionsGamepadKey", optionsGamepadKey },
             { "castDebounceMs", castDebounceMs }, { "blockMidair", blockMidair }, { "blockSwimming", blockSwimming },
@@ -49,6 +51,12 @@ namespace AW
         includeLesserPowers = j.value("includeLesserPowers", includeLesserPowers);
         includeSpells = j.value("includeSpells", includeSpells);
         autoCastGreaterPowers = j.value("autoCastGreaterPowers", autoCastGreaterPowers);
+        includeFavorites = j.value("includeFavorites", includeFavorites);
+        favoritesMagic = j.value("favoritesMagic", favoritesMagic);
+        favoritesItems = j.value("favoritesItems", favoritesItems);
+        favoritesDedupe = j.value("favoritesDedupe", favoritesDedupe);
+        favoritesFirst = j.value("favoritesFirst", favoritesFirst);
+        favoritesHand = std::clamp(j.value("favoritesHand", favoritesHand), 0, 2);
         const auto key = j.value("openKey", openKey);
         if (key > 0 && key < 0x100 && key != 0x01) {  // keyboard scancode, never Esc
             openKey = key;

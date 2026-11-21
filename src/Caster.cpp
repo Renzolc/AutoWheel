@@ -1,3 +1,6 @@
+#ifdef GetObject
+#undef GetObject  // windows.h macro clashes with BGSDefaultObjectManager::GetObject
+#endif
 #include "Caster.h"
 #include "Settings.h"
 #include "Hud.h"
@@ -141,6 +144,7 @@ namespace AW::Caster
             bool              havePending{ false };
             RE::FormID        pendingID{ 0 };
             Kind              pendingKind{ Kind::kShout };
+            bool              pendingFav{ false };
             bool              retryScheduled{ false };
             std::uint32_t     shoutSerial{ 0 };  // invalidates stale animated-shout follow-ups
         } g_lock;
@@ -164,7 +168,9 @@ namespace AW::Caster
 
         // Why the player cannot cast right now (nullptr = safe). These are the states in which
         // a forced cast fights the behaviour graph / character controller (floating, sliding).
-        const char* BlockReason(RE::PlayerCharacter* a_player)
+        // a_isCast = false for equip / use actions (items, favorited spells to hand): only the
+        // states in which even equipping is unsafe are checked then.
+        const char* BlockReason(RE::PlayerCharacter* a_player, bool a_isCast)
         {
             const auto& s = Settings::Get();
             auto* st = a_player->AsActorState();
@@ -173,6 +179,9 @@ namespace AW::Caster
             }
             if (a_player->IsInRagdollState() || st->GetKnockState() != RE::KNOCK_STATE_ENUM::kNormal) {
                 return "ragdolled or knocked down";
+            }
+            if (!a_isCast) {
+                return nullptr;
             }
             if (st->actorState2.staggered || GraphBool(a_player, "IsStaggering") || GraphBool(a_player, "IsRecoiling")) {
                 return "staggered";
@@ -298,8 +307,75 @@ namespace AW::Caster
             return hold + 700;
         }
 
+        const RE::BGSEquipSlot* HandSlot(bool a_left)
+        {
+            auto* dom = RE::BGSDefaultObjectManager::GetSingleton();
+            return dom ? dom->GetObject<RE::BGSEquipSlot>(a_left ? RE::DEFAULT_OBJECT::kLeftHandEquip : RE::DEFAULT_OBJECT::kRightHandEquip) : nullptr;
+        }
+
+        // Favorited spell: equip to the chosen hand(s) like the Favorites menu does.
+        int EquipSpellToHand(RE::PlayerCharacter* a_player, RE::SpellItem* a_spell)
+        {
+            auto* eqm = RE::ActorEquipManager::GetSingleton();
+            if (!eqm) {
+                return -1;
+            }
+            const int hand = Settings::Get().favoritesHand;
+            if (hand == 0 || hand == 2) {
+                eqm->EquipSpell(a_player, a_spell, HandSlot(false));
+            }
+            if (hand == 1 || hand == 2) {
+                eqm->EquipSpell(a_player, a_spell, HandSlot(true));
+            }
+            return 0;
+        }
+
+        // Favorited inventory item: equip weapons / armour / ammo / torches / scrolls, use potions,
+        // food, poisons and ingredients (the engine consumes those when "equipped").
+        int UseItem(RE::PlayerCharacter* a_player, RE::TESForm* a_form)
+        {
+            auto* obj = a_form->As<RE::TESBoundObject>();
+            auto* eqm = RE::ActorEquipManager::GetSingleton();
+            if (!obj || !eqm) {
+                return -1;
+            }
+            const auto id = obj->GetFormID();
+            auto inv = a_player->GetInventory([id](RE::TESBoundObject& a_o) { return a_o.GetFormID() == id; });
+            auto it = inv.find(obj);
+            if (it == inv.end() || it->second.first <= 0) {
+                Notify(std::format("No {} left", obj->GetName()));
+                return -1;
+            }
+            // Prefer the favorited stack (keeps the right enchanted / tempered copy).
+            RE::ExtraDataList* xList = nullptr;
+            if (auto& entry = it->second.second; entry && entry->extraLists) {
+                for (auto* xl : *entry->extraLists) {
+                    if (xl && xl->HasType(RE::ExtraDataType::kHotkey)) {
+                        xList = xl;
+                        break;
+                    }
+                }
+                if (!xList && !entry->extraLists->empty()) {
+                    xList = entry->extraLists->front();
+                }
+            }
+            const RE::BGSEquipSlot* slot = nullptr;
+            if (auto* w = obj->As<RE::TESObjectWEAP>()) {
+                const auto t = w->GetWeaponType();
+                const bool oneHanded = t == RE::WEAPON_TYPE::kHandToHandMelee || t == RE::WEAPON_TYPE::kOneHandSword || t == RE::WEAPON_TYPE::kOneHandDagger ||
+                                       t == RE::WEAPON_TYPE::kOneHandAxe || t == RE::WEAPON_TYPE::kOneHandMace;
+                if (oneHanded) {
+                    slot = HandSlot(Settings::Get().favoritesHand == 1);
+                }
+            } else if (obj->Is(RE::FormType::Scroll)) {
+                slot = HandSlot(Settings::Get().favoritesHand == 1);
+            }
+            eqm->EquipObject(a_player, obj, xList, 1, slot, true, false, true, false);
+            return 0;
+        }
+
         // Returns how long (ms, beyond the debounce) this cast keeps the lock; -1 = nothing was cast.
-        int Execute(RE::FormID a_formID, Kind a_kind)
+        int Execute(RE::FormID a_formID, Kind a_kind, bool a_favorite)
         {
             auto* player = RE::PlayerCharacter::GetSingleton();
             auto* form = RE::TESForm::LookupByID(a_formID);
@@ -310,13 +386,16 @@ namespace AW::Caster
                 logger::info("cast: {:08X} blocked (menu open or paused)", a_formID);
                 return -1;
             }
-            if (const char* why = BlockReason(player)) {
+            const bool equipOnly = a_kind == Kind::kItem || (a_favorite && a_kind == Kind::kSpell);
+            if (const char* why = BlockReason(player, !equipOnly)) {
                 logger::info("cast: {} ({:08X}) blocked: {}", form->GetName(), a_formID, why);
                 Notify(std::format("{}: can't cast while {}", form->GetName(), why));
                 return -1;
             }
-            logger::info("cast: {} ({:08X}) as {}", form->GetName(), a_formID, KindName(a_kind));
+            logger::info("{}: {} ({:08X}) as {}{}", equipOnly ? "use" : "cast", form->GetName(), a_formID, KindName(a_kind), a_favorite ? " (favorite)" : "");
             switch (a_kind) {
+            case Kind::kItem:
+                return UseItem(player, form);
             case Kind::kShout:
                 if (auto* shout = form->As<RE::TESShout>()) {
                     auto* pr = player->GetActorRuntimeData().currentProcess;
@@ -347,6 +426,9 @@ namespace AW::Caster
                 return -1;
             case Kind::kSpell:
                 if (auto* sp = form->As<RE::SpellItem>()) {
+                    if (a_favorite) {
+                        return EquipSpellToHand(player, sp);
+                    }
                     if (sp->GetCastingType() == RE::MagicSystem::CastingType::kConcentration) {
                         if (auto* eqm = RE::ActorEquipManager::GetSingleton()) {
                             eqm->EquipSpell(player, sp, nullptr);  // default slot (right hand)
@@ -362,7 +444,7 @@ namespace AW::Caster
 
         void ScheduleRetry();
 
-        void Request(RE::FormID a_formID, Kind a_kind)
+        void Request(RE::FormID a_formID, Kind a_kind, bool a_favorite)
         {
             const auto now = Clock::now();
             if (now < g_lock.busyUntil) {
@@ -373,11 +455,12 @@ namespace AW::Caster
                 g_lock.havePending = true;
                 g_lock.pendingID = a_formID;
                 g_lock.pendingKind = a_kind;
+                g_lock.pendingFav = a_favorite;
                 logger::info("cast: {:08X} queued (previous cast still running)", a_formID);
                 ScheduleRetry();
                 return;
             }
-            const int extra = Execute(a_formID, a_kind);
+            const int extra = Execute(a_formID, a_kind, a_favorite);
             if (extra >= 0) {
                 g_lock.busyUntil = Clock::now() + std::chrono::milliseconds(static_cast<int>(Settings::Get().castDebounceMs) + extra);
             }
@@ -400,14 +483,14 @@ namespace AW::Caster
                     return;
                 }
                 g_lock.havePending = false;
-                Request(g_lock.pendingID, g_lock.pendingKind);
+                Request(g_lock.pendingID, g_lock.pendingKind, g_lock.pendingFav);
             });
         }
     }
 
-    void Use(RE::FormID a_formID, Kind a_kind)
+    void Use(RE::FormID a_formID, Kind a_kind, bool a_favorite)
     {
         Hud::Poke();
-        Request(a_formID, a_kind);
+        Request(a_formID, a_kind, a_favorite);
     }
 }
