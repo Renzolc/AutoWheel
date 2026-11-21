@@ -212,16 +212,46 @@ namespace AW::SettingsUI
                 s.Save();
             }
             if (sep) sep();
-            if (check) {
-                bool fav = s.includeFavorites;
-                if (check("Add Favorites-menu items and magic to the wheel##aw_fav", &fav)) {
-                    s.includeFavorites = fav;
-                    s.Save();
-                    SKSE::GetTaskInterface()->AddTask([]() { Detector::Get().Rescan(); });
+            const auto Box = [&](const char* a_label, bool& a_value, bool a_rescan) {
+                if (!check) {
+                    T(std::format("{}: {}", a_label, a_value ? "on" : "off"));
+                    return;
                 }
-            } else {
-                T(std::format("Favorites on the wheel: {} (includeFavorites in settings.json)", s.includeFavorites ? "on" : "off"));
-            }
+                bool v = a_value;
+                if (check(a_label, &v)) {
+                    a_value = v;
+                    s.Save();
+                    if (a_rescan) {
+                        SKSE::GetTaskInterface()->AddTask([]() { Detector::Get().Rescan(); });
+                    }
+                }
+            };
+            T("Favorites");
+            Box("Add Favorites-menu items and magic to the wheel##aw_fav", s.includeFavorites, true);
+            Box("Favorited spells, powers and shouts##aw_favm", s.favoritesMagic, true);
+            Box("Favorited items##aw_favi", s.favoritesItems, true);
+            if (sep) sep();
+            T("Wheel contents");
+            Box("Shouts##aw_sh", s.includeShouts, true);
+            Box("Greater powers##aw_gp", s.includeGreaterPowers, true);
+            Box("Lesser powers##aw_lp", s.includeLesserPowers, true);
+            Box("Spells##aw_sp", s.includeSpells, true);
+            Box("Colour by source mod##aw_col", s.colorByMod, false);
+            if (sep) sep();
+            T("Casting");
+            Box("Auto-cast greater powers (once a day)##aw_agp", s.autoCastGreaterPowers, false);
+            Box("Shout through the shout animation##aw_anim", s.animatedShouts, false);
+            Box("Restore previous power after a shout##aw_rv", s.restoreVoiceSlot, false);
+            Box("Block while jumping or falling##aw_bm", s.blockMidair, false);
+            Box("Block while mounted##aw_bmo", s.blockMounted, false);
+            Box("Block while sitting / furniture##aw_bs", s.blockSitting, false);
+            Box("Block during attack / cast animations##aw_ba", s.blockAttacking, false);
+            Box("Block while swimming##aw_bsw", s.blockSwimming, false);
+            if (sep) sep();
+            T("HUD");
+            Box("Show HUD widget##aw_hud", s.hudEnabled, false);
+            Box("Cooldown sweep##aw_hudcd", s.hudShowCooldown, false);
+            T("Sizes, positions and the entry list are in the options menu (Magelight).");
             const auto cap = Wheel::Capturing();
             const auto msg = Wheel::LastCaptureMessage();
             if (cap != Wheel::Capture::kNone || !msg.empty()) {
@@ -252,11 +282,12 @@ namespace AW::SettingsUI
 
     void Install()
     {
-        // SMF entry: a single page named "AutoWheel" (keybind for the options menu + status).
+        // SMF entry: header "AutoWheel" with one page "Settings". A render function on a top-level
+        // path ("AutoWheel" alone) is never called by SMF: top-level nodes are collapsing headers only.
         if (auto* mod = GetModuleHandleW(L"SKSEMenuFramework")) {
             using Add_t = void (*)(const char*, void(__stdcall*)());
             if (auto add = reinterpret_cast<Add_t>(GetProcAddress(mod, "AddSectionItem"))) {
-                add("AutoWheel", SmfPage);
+                add("AutoWheel/Settings", SmfPage);  // SMF only renders pages under a top-level header
             }
         }
         if (!g_mod.acquire(kModId, "AutoWheel", 1, 1, 0)) {

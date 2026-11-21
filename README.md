@@ -2,7 +2,7 @@
 
 SKSE radial menu for Skyrim SE/AE **1.7.104** that finds every power, lesser power, shout (and optionally spell) the player has, from any mod, and casts it the moment you pick it.
 
-Status: **0.2.2**
+Status: **0.2.3**
 
 ## What works in this build
 - Detection of powers / lesser powers / shouts / spells from the player's added spells, base actor list and race, rescanned on load, new game and every time the wheel opens (so things learned mid-game appear without a restart).
@@ -13,7 +13,7 @@ Status: **0.2.2**
 - Never casts while the game is paused or a game menu is open (Skyrim Souls RE safe).
 - Global settings in `Documents/My Games/Skyrim Special Edition/SKSE/Renzo-AutoWheel/settings.json`.
 
-- **Settings page (Magelight UI)**: tabs Wheel (live ring preview), Entries (pin / reorder / hide each detected entry, search), HUD, Casting, Input (key capture for the keyboard key, gamepad button, hold and tap times) and Saves. Opened with the **Open options menu** bind (keyboard and/or gamepad, unbound by default). Set it on the **AutoWheel** page in SKSE Menu Framework (Set key, then close the menu and press the key), in the options menu itself, or as `optionsKey` / `optionsGamepadKey` in `settings.json`. Writes `settings.json` and the layout.
+- **Settings page (Magelight UI)**: tabs Wheel (live ring preview), Entries (pin / reorder / hide each detected entry, search), HUD, Casting, Input (key capture for the keyboard key, gamepad button, hold and tap times) and Saves. Opened with the **Open options menu** bind (keyboard and/or gamepad, unbound by default). Set it on the **AutoWheel > Settings** page in SKSE Menu Framework (Set key, then close the menu and press the key), in the options menu itself, or as `optionsKey` / `optionsGamepadKey` in `settings.json`. Writes `settings.json` and the layout.
 - **HUD widget**: current shout/power with cooldown sweep and seconds left; position, scale, opacity, fade time configurable.
 - **Layouts**: pins and hidden entries stored either globally (`layout.json`) or per save in the SKSE co-save (`RAWL`/`LAYT`), chosen with `layoutScope`. Form references are stored as plugin name + local ID so load-order changes are safe.
 
