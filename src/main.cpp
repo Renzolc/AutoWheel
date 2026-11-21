@@ -1,6 +1,6 @@
 #include "Detection.h"
 #include "Layout.h"
-#include "MagicMenuFilter.h"
+#include "MenuHider.h"
 #include "Serialization.h"
 #include "Settings.h"
 #include "SettingsUI.h"
@@ -29,7 +29,7 @@ namespace
         case SKSE::MessagingInterface::kDataLoaded:
             AW::Wheel::Install();
             AW::SettingsUI::Install();
-            AW::MagicMenuFilter::Install();
+            AW::MenuHider::Install();
             break;
         case SKSE::MessagingInterface::kPostLoadGame:
         case SKSE::MessagingInterface::kNewGame:

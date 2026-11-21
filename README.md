@@ -2,7 +2,7 @@
 
 SKSE radial menu for Skyrim SE/AE **1.7.104** that finds every power, lesser power, shout (and optionally spell) the player has, from any mod, and casts it the moment you pick it.
 
-Status: **0.2.3**
+Status: **0.2.4**
 
 ## What works in this build
 - Detection of powers / lesser powers / shouts / spells from the player's added spells, base actor list and race, rescanned on load, new game and every time the wheel opens (so things learned mid-game appear without a restart).
@@ -21,8 +21,11 @@ Status: **0.2.3**
 
 - **Favorites (0.2.2, off by default)**: `includeFavorites` adds what you favorited in the vanilla Favorites menu as a gold "Favorite" group (first by default): spells/powers/shouts (`favoritesMagic`) and weapons, armour, potions, food, poisons, ingredients, scrolls, ammo and torches (`favoritesItems`). Duplicates of detected entries are skipped (`favoritesDedupe`). Picking an item equips it (one-handed weapons, scrolls and favorited spells to `favoritesHand`: right, left, or both for spells) or uses it (potions, food, poisons, ingredients). Equips go through the same lock/debounce, with only the killmove/ragdoll checks; favorited powers and shouts use the normal safe cast path. They count toward the slot limit and overflow onto further pages. Toggle in the options page or on the AutoWheel SMF page.
 
+- **Hide in menus (0.2.4, on by default)**: `hideInFavorites` hides everything on the wheel (including favorited items) from the Favorites menu; `hideInMagic` hides wheel spells, powers and shouts from the Magic menu. Display only: AutoWheel adds a SkyUI list data processor that sets `filterFlag = 0` on those entries, so SkyUI's own category filter leaves them out. Nothing is unfavorited or removed from the save; the engine rebuilds the lists on every menu open, so turning it off or taking an entry off the wheel restores it on the next open. Needs SkyUI-style menus (SkyUI, Dragonborn UI and other SkyUI reskins); with other menus nothing is hidden (logged).
+- **MISC favorites (0.2.4)**: favorited misc items (e.g. Campfire tents, cooking pots, kits) appear in the Favorites group; picking one "uses" it the way the inventory does (equip request, which fires the item's own script such as Campfire's placement), never drops it.
+
 ## Planned (next milestones)
-Magic menu display filter (scaffold only, scope pending), in-game verification.
+In-game verification.
 
 ## Requirements
 SKSE 2.3.x for 1.7.104, Address Library for SKSE Plugins (1.7.104), SKSE Menu Framework 3.x. Magelight UI 1.1+ with host 0.30.1+ (optional; only the settings page needs it).

@@ -231,6 +231,10 @@ namespace AW::SettingsUI
             Box("Favorited spells, powers and shouts##aw_favm", s.favoritesMagic, true);
             Box("Favorited items##aw_favi", s.favoritesItems, true);
             if (sep) sep();
+            T("Hide wheel entries in game menus (display only; nothing is unfavorited)");
+            Box("Hide from the Favorites menu##aw_hfav", s.hideInFavorites, false);
+            Box("Hide spells, powers and shouts from the Magic menu##aw_hmag", s.hideInMagic, false);
+            if (sep) sep();
             T("Wheel contents");
             Box("Shouts##aw_sh", s.includeShouts, true);
             Box("Greater powers##aw_gp", s.includeGreaterPowers, true);

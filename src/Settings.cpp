@@ -33,7 +33,7 @@ namespace AW
             { "hudEnabled", hudEnabled }, { "hudX", hudX }, { "hudY", hudY }, { "hudScale", hudScale },
             { "hudOpacity", hudOpacity }, { "hudFadeSec", hudFadeSec }, { "hudShowCooldown", hudShowCooldown },
             { "layoutScope", layoutScope == LayoutScope::kPerSave ? "perSave" : "global" },
-            { "magicFilter", magicFilter == MagicFilterMode::kOnWheel ? "onWheel" : magicFilter == MagicFilterMode::kAllDetected ? "allDetected" : "off" },
+             { "hideInFavorites", hideInFavorites }, { "hideInMagic", hideInMagic },
         };
     }
 
@@ -84,8 +84,8 @@ namespace AW
         hudFadeSec = std::clamp(j.value("hudFadeSec", hudFadeSec), 0.0f, 60.0f);
         hudShowCooldown = j.value("hudShowCooldown", hudShowCooldown);
         layoutScope = j.value("layoutScope", std::string("global")) == "perSave" ? LayoutScope::kPerSave : LayoutScope::kGlobal;
-        const auto mf = j.value("magicFilter", std::string("off"));
-        magicFilter = mf == "onWheel" ? MagicFilterMode::kOnWheel : mf == "allDetected" ? MagicFilterMode::kAllDetected : MagicFilterMode::kOff;
+        hideInFavorites = j.value("hideInFavorites", hideInFavorites);
+        hideInMagic = j.value("hideInMagic", hideInMagic);
     }
 
     void Settings::Load()

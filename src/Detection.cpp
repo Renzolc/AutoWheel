@@ -132,7 +132,8 @@ namespace AW
             if (a_obj->Is(RE::FormType::Scroll)) return "Scroll";
             if (a_obj->Is(RE::FormType::Ingredient)) return "Ingredient";
             if (a_obj->Is(RE::FormType::Light)) return "Torch";
-            return nullptr;  // books, misc: not usable from the wheel
+            if (a_obj->Is(RE::FormType::Misc)) return "Misc";  // Campfire kits etc.: "used" like from the inventory
+            return nullptr;  // books, keys: not usable from the wheel
         }
 
         void AddFavorites(std::vector<Entry>& a_out, RE::PlayerCharacter* a_player)

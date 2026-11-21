@@ -3,8 +3,6 @@
 namespace AW
 {
     enum class LayoutScope : std::uint8_t { kGlobal, kPerSave };
-    // Scaffold only: which entries the Magic menu display filter hides. Stays kOff until Alex picks a scope.
-    enum class MagicFilterMode : std::uint8_t { kOff, kOnWheel, kAllDetected };
 
     // Global settings. Stored under My Games so in-game changes never touch the Vortex-managed Data folder.
     struct Settings
@@ -65,9 +63,9 @@ namespace AW
 
         // Persistence
         LayoutScope layoutScope{ LayoutScope::kGlobal };
-
-        // Magic menu filter (scaffold)
-        MagicFilterMode magicFilter{ MagicFilterMode::kOff };
+        // Menu hiding (0.2.4): display-only, restored on the next menu open when turned off
+        bool hideInFavorites{ true };  // everything on the wheel (incl. favorited items)
+        bool hideInMagic{ true };      // wheel spells, powers and shouts
 
         static Settings&             Get();
         static std::filesystem::path Dir();

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(RenzoAutoWheel VERSION 0.2.3 LANGUAGES CXX)
+project(RenzoAutoWheel VERSION 0.2.4 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -26,7 +26,7 @@ add_commonlibsse_plugin(${PROJECT_NAME}
         src/Layout.cpp
         src/Serialization.cpp
         src/SettingsUI.cpp
-        src/MagicMenuFilter.cpp
+        src/MenuHider.cpp
 )
 set_target_properties(${PROJECT_NAME} PROPERTIES OUTPUT_NAME "Renzo-AutoWheel")
 target_precompile_headers(${PROJECT_NAME} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/pch.h")
