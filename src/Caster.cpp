@@ -69,25 +69,17 @@ namespace AW::Caster
             return level;
         }
 
-        void UseShout(RE::PlayerCharacter* a_player, RE::TESShout* a_shout)
+        bool UseShoutDirect(RE::PlayerCharacter* a_player, RE::TESShout* a_shout)
         {
             auto* process = a_player->GetActorRuntimeData().currentProcess;
             auto* high = process ? process->high : nullptr;
             if (!high) {
-                return;
-            }
-            if (high->voiceRecoveryTime > 0.0f) {
-                Notify(std::format("{} is not ready ({:.0f}s)", a_shout->GetName(), high->voiceRecoveryTime));
-                return;
+                return false;
             }
             const int level = HighestUnlockedWord(a_shout);
-            if (level < 0) {
-                Notify(std::format("No words of {} unlocked", a_shout->GetName()));
-                return;
-            }
-            auto& var = a_shout->variations[level];
-            if (!var.spell) {
-                return;
+            auto& var = a_shout->variations[level < 0 ? 0 : level];
+            if (level < 0 || !var.spell) {
+                return false;
             }
             // Keep the voice slot in sync so the HUD and vanilla shout key show the same shout.
             if (auto* eqm = RE::ActorEquipManager::GetSingleton()) {
@@ -99,11 +91,13 @@ namespace AW::Caster
                 const float mult = a_player->AsActorValueOwner()->GetActorValue(RE::ActorValue::kShoutRecoveryMult);
                 high->voiceRecoveryTime = var.recoveryTime * (mult > 0.0f ? mult : 1.0f);
                 Hud::NoteShoutCooldown(high->voiceRecoveryTime);
+                return true;
             }
+            return false;
         }
     }
 
-    static void UseGreaterPower(RE::PlayerCharacter* a_player, RE::SpellItem* a_spell)
+    static bool UseGreaterPower(RE::PlayerCharacter* a_player, RE::SpellItem* a_spell)
     {
         // Always keep the voice slot in sync (that is also the fallback when auto-cast is off).
         if (auto* eqm = RE::ActorEquipManager::GetSingleton()) {
@@ -111,18 +105,20 @@ namespace AW::Caster
         }
         if (!Settings::Get().autoCastGreaterPowers) {
             Notify(std::format("{} ready on the shout key", a_spell->GetName()));
-            return;
+            return true;
         }
         // The engine keeps a per-actor "cast power" list: a greater power on it is still
         // recharging (the vanilla once-a-day rule). Check it, cast, then add it to the list
         // exactly like a normal voice-key cast does, so the recharge cannot be bypassed.
         if (a_player->IsInCastPowerList(a_spell)) {
             Notify(std::format("{} can only be used once a day", a_spell->GetName()));
-            return;
+            return false;
         }
         if (CastInstant(a_player, a_spell, false)) {
             a_player->AddCastPower(a_spell);
+            return true;
         }
+        return false;
     }
 
     bool GameplayBlocked()
@@ -133,41 +129,285 @@ namespace AW::Caster
                ui->IsMenuOpen(RE::TweenMenu::MENU_NAME) || ui->IsMenuOpen(RE::Console::MENU_NAME);
     }
 
+
+    namespace
+    {
+        using Clock = std::chrono::steady_clock;
+
+        // Main-thread only state for the cast lock.
+        struct Lock
+        {
+            Clock::time_point busyUntil{};
+            bool              havePending{ false };
+            RE::FormID        pendingID{ 0 };
+            Kind              pendingKind{ Kind::kShout };
+            bool              retryScheduled{ false };
+            std::uint32_t     shoutSerial{ 0 };  // invalidates stale animated-shout follow-ups
+        } g_lock;
+
+        // Run a_fn on the game thread after a_ms (no game-thread sleeping).
+        void After(int a_ms, std::function<void()> a_fn)
+        {
+            std::thread([a_ms, fn = std::move(a_fn)]() mutable {
+                std::this_thread::sleep_for(std::chrono::milliseconds(std::max(a_ms, 0)));
+                if (auto* tasks = SKSE::GetTaskInterface()) {
+                    tasks->AddTask([fn = std::move(fn)]() { fn(); });
+                }
+            }).detach();
+        }
+
+        bool GraphBool(RE::PlayerCharacter* a_player, const char* a_var)
+        {
+            bool v = false;
+            return a_player->GetGraphVariableBool(a_var, v) && v;
+        }
+
+        // Why the player cannot cast right now (nullptr = safe). These are the states in which
+        // a forced cast fights the behaviour graph / character controller (floating, sliding).
+        const char* BlockReason(RE::PlayerCharacter* a_player)
+        {
+            const auto& s = Settings::Get();
+            auto* st = a_player->AsActorState();
+            if (a_player->IsInKillMove() || GraphBool(a_player, "bIsSynced")) {
+                return "in a killmove or paired animation";
+            }
+            if (a_player->IsInRagdollState() || st->GetKnockState() != RE::KNOCK_STATE_ENUM::kNormal) {
+                return "ragdolled or knocked down";
+            }
+            if (st->actorState2.staggered || GraphBool(a_player, "IsStaggering") || GraphBool(a_player, "IsRecoiling")) {
+                return "staggered";
+            }
+            if (s.blockMidair && (a_player->IsInMidair() || GraphBool(a_player, "bInJumpState"))) {
+                return "jumping or falling";
+            }
+            if (s.blockSwimming && st->IsSwimming()) {
+                return "swimming";
+            }
+            if (s.blockMounted && a_player->IsOnMount()) {
+                return "mounted";
+            }
+            if (s.blockSitting && st->GetSitSleepState() != RE::SIT_SLEEP_STATE::kNormal) {
+                return "sitting, sleeping or using furniture";
+            }
+            if (GraphBool(a_player, "IsShouting")) {
+                return "already shouting";
+            }
+            if (s.blockAttacking && (st->actorState1.meleeAttackState != RE::ATTACK_STATE_ENUM::kNone || GraphBool(a_player, "IsAttacking") ||
+                                        GraphBool(a_player, "IsCastingRight") || GraphBool(a_player, "IsCastingLeft"))) {
+                return "attacking or casting";
+            }
+            return nullptr;
+        }
+
+        float GameSettingF(const char* a_name, float a_fallback)
+        {
+            if (auto* gs = RE::GameSettingCollection::GetSingleton()) {
+                if (auto* set = gs->GetSetting(a_name); set && set->GetType() == RE::Setting::Type::kFloat) {
+                    return set->GetFloat();
+                }
+            }
+            return a_fallback;
+        }
+
+        // How long to hold the shout so the engine charges the wanted word (same rule as the shout key).
+        int HoldMsFor(int a_level)
+        {
+            if (a_level <= 0) {
+                return 60;
+            }
+            const float t = a_level == 1 ? GameSettingF("fShoutTime1", 0.6f) : GameSettingF("fShoutTime2", 1.6f);
+            return std::clamp(static_cast<int>(t * 1000.0f) + 150, 100, 3000);
+        }
+
+        void RestoreVoice(RE::FormID a_prevID, RE::FormID a_shoutID, int a_tries)
+        {
+            auto* player = RE::PlayerCharacter::GetSingleton();
+            if (!player || !a_prevID || a_prevID == a_shoutID) {
+                return;
+            }
+            if (GraphBool(player, "IsShouting") && a_tries > 0) {
+                After(300, [=]() { RestoreVoice(a_prevID, a_shoutID, a_tries - 1); });
+                return;
+            }
+            auto* cur = player->GetActorRuntimeData().selectedPower;
+            if (cur && cur->GetFormID() != a_shoutID) {
+                return;  // player changed it meanwhile
+            }
+            auto* prev = RE::TESForm::LookupByID(a_prevID);
+            auto* eqm = RE::ActorEquipManager::GetSingleton();
+            if (!prev || !eqm) {
+                return;
+            }
+            if (auto* sh = prev->As<RE::TESShout>()) {
+                eqm->EquipShout(player, sh);
+            } else if (auto* sp = prev->As<RE::SpellItem>()) {
+                eqm->EquipSpell(player, sp, sp->GetEquipSlot());
+            }
+        }
+
+        // Engine shout path: equip to the voice slot and drive the behaviour graph exactly like the
+        // shout key does (shoutStart, hold for the word, shoutRelease). The engine then casts the
+        // variation, applies its own cooldown and plays the animation, so movement shouts such as
+        // Whirlwind Sprint get their animation-driven motion instead of a bare effect.
+        // Returns the ms the shout keeps the lock, or -1 if it did not start.
+        int UseShoutAnimated(RE::PlayerCharacter* a_player, RE::TESShout* a_shout, int a_level)
+        {
+            auto* eqm = RE::ActorEquipManager::GetSingleton();
+            if (!eqm) {
+                return -1;
+            }
+            auto*      prevForm = a_player->GetActorRuntimeData().selectedPower;
+            const auto prevID = prevForm ? prevForm->GetFormID() : 0;
+            const auto shoutID = a_shout->GetFormID();
+            eqm->EquipShout(a_player, a_shout);
+            const int  hold = HoldMsFor(a_level);
+            const auto serial = ++g_lock.shoutSerial;
+            const bool restore = Settings::Get().restoreVoiceSlot;
+            // Start on the next frame so the voice slot change has landed.
+            After(0, [=]() {
+                auto* p = RE::PlayerCharacter::GetSingleton();
+                if (!p || serial != g_lock.shoutSerial) {
+                    return;
+                }
+                if (!p->NotifyAnimationGraph("shoutStart")) {
+                    logger::info("cast: {:08X} shout refused by the animation graph", shoutID);
+                    Notify("Can't shout right now");
+                    g_lock.busyUntil = Clock::now();
+                    if (restore) {
+                        RestoreVoice(prevID, shoutID, 0);
+                    }
+                    return;
+                }
+                After(hold, [=]() {
+                    if (auto* p2 = RE::PlayerCharacter::GetSingleton()) {
+                        p2->NotifyAnimationGraph("shoutRelease");
+                        After(500, [=]() {
+                            if (auto* p3 = RE::PlayerCharacter::GetSingleton()) {
+                                auto* pr = p3->GetActorRuntimeData().currentProcess;
+                                if (pr && pr->high && pr->high->voiceRecoveryTime > 0.0f) {
+                                    Hud::NoteShoutCooldown(pr->high->voiceRecoveryTime);
+                                }
+                            }
+                            if (restore) {
+                                RestoreVoice(prevID, shoutID, 10);
+                            }
+                        });
+                    }
+                });
+            });
+            return hold + 700;
+        }
+
+        // Returns how long (ms, beyond the debounce) this cast keeps the lock; -1 = nothing was cast.
+        int Execute(RE::FormID a_formID, Kind a_kind)
+        {
+            auto* player = RE::PlayerCharacter::GetSingleton();
+            auto* form = RE::TESForm::LookupByID(a_formID);
+            if (!player || !form || player->IsDead()) {
+                return -1;
+            }
+            if (GameplayBlocked()) {
+                logger::info("cast: {:08X} blocked (menu open or paused)", a_formID);
+                return -1;
+            }
+            if (const char* why = BlockReason(player)) {
+                logger::info("cast: {} ({:08X}) blocked: {}", form->GetName(), a_formID, why);
+                Notify(std::format("{}: can't cast while {}", form->GetName(), why));
+                return -1;
+            }
+            logger::info("cast: {} ({:08X}) as {}", form->GetName(), a_formID, KindName(a_kind));
+            switch (a_kind) {
+            case Kind::kShout:
+                if (auto* shout = form->As<RE::TESShout>()) {
+                    auto* pr = player->GetActorRuntimeData().currentProcess;
+                    if (pr && pr->high && pr->high->voiceRecoveryTime > 0.0f) {
+                        Notify(std::format("{} is not ready ({:.0f}s)", shout->GetName(), pr->high->voiceRecoveryTime));
+                        return -1;
+                    }
+                    const int level = HighestUnlockedWord(shout);
+                    if (level < 0) {
+                        Notify(std::format("No words of {} unlocked", shout->GetName()));
+                        return -1;
+                    }
+                    if (Settings::Get().animatedShouts) {
+                        return UseShoutAnimated(player, shout, level);
+                    }
+                    return UseShoutDirect(player, shout) ? 0 : -1;
+                }
+                return -1;
+            case Kind::kLesserPower:
+                if (auto* sp = form->As<RE::SpellItem>()) {
+                    return CastInstant(player, sp, true) ? 0 : -1;
+                }
+                return -1;
+            case Kind::kGreaterPower:
+                if (auto* sp = form->As<RE::SpellItem>()) {
+                    return UseGreaterPower(player, sp) ? 0 : -1;
+                }
+                return -1;
+            case Kind::kSpell:
+                if (auto* sp = form->As<RE::SpellItem>()) {
+                    if (sp->GetCastingType() == RE::MagicSystem::CastingType::kConcentration) {
+                        if (auto* eqm = RE::ActorEquipManager::GetSingleton()) {
+                            eqm->EquipSpell(player, sp, nullptr);  // default slot (right hand)
+                        }
+                        return 0;
+                    }
+                    return CastInstant(player, sp, true) ? 0 : -1;
+                }
+                return -1;
+            }
+            return -1;
+        }
+
+        void ScheduleRetry();
+
+        void Request(RE::FormID a_formID, Kind a_kind)
+        {
+            const auto now = Clock::now();
+            if (now < g_lock.busyUntil) {
+                if (g_lock.havePending) {
+                    logger::info("cast: {:08X} dropped (one cast already queued)", a_formID);
+                    return;
+                }
+                g_lock.havePending = true;
+                g_lock.pendingID = a_formID;
+                g_lock.pendingKind = a_kind;
+                logger::info("cast: {:08X} queued (previous cast still running)", a_formID);
+                ScheduleRetry();
+                return;
+            }
+            const int extra = Execute(a_formID, a_kind);
+            if (extra >= 0) {
+                g_lock.busyUntil = Clock::now() + std::chrono::milliseconds(static_cast<int>(Settings::Get().castDebounceMs) + extra);
+            }
+        }
+
+        void ScheduleRetry()
+        {
+            if (g_lock.retryScheduled) {
+                return;
+            }
+            g_lock.retryScheduled = true;
+            const auto wait = std::chrono::duration_cast<std::chrono::milliseconds>(g_lock.busyUntil - Clock::now()).count();
+            After(static_cast<int>(std::max<long long>(wait, 0)) + 5, []() {
+                g_lock.retryScheduled = false;
+                if (!g_lock.havePending) {
+                    return;
+                }
+                if (Clock::now() < g_lock.busyUntil) {
+                    ScheduleRetry();
+                    return;
+                }
+                g_lock.havePending = false;
+                Request(g_lock.pendingID, g_lock.pendingKind);
+            });
+        }
+    }
+
     void Use(RE::FormID a_formID, Kind a_kind)
     {
         Hud::Poke();
-        auto* player = RE::PlayerCharacter::GetSingleton();
-        auto* form = RE::TESForm::LookupByID(a_formID);
-        if (!player || !form || GameplayBlocked() || player->IsDead()) {
-            return;
-        }
-        switch (a_kind) {
-        case Kind::kShout:
-            if (auto* shout = form->As<RE::TESShout>()) {
-                UseShout(player, shout);
-            }
-            break;
-        case Kind::kLesserPower:
-            if (auto* sp = form->As<RE::SpellItem>()) {
-                CastInstant(player, sp, true);
-            }
-            break;
-        case Kind::kGreaterPower:
-            if (auto* sp = form->As<RE::SpellItem>(); sp) {
-                UseGreaterPower(player, sp);
-            }
-            break;
-        case Kind::kSpell:
-            if (auto* sp = form->As<RE::SpellItem>(); sp) {
-                if (sp->GetCastingType() == RE::MagicSystem::CastingType::kConcentration) {
-                    if (auto* eqm = RE::ActorEquipManager::GetSingleton()) {
-                        eqm->EquipSpell(player, sp, nullptr);  // default slot (right hand)
-                    }
-                } else {
-                    CastInstant(player, sp, true);
-                }
-            }
-            break;
-        }
+        Request(a_formID, a_kind);
     }
 }

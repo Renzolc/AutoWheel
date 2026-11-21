@@ -24,6 +24,10 @@ namespace AW
             { "includeLesserPowers", includeLesserPowers }, { "includeSpells", includeSpells },
             { "autoCastGreaterPowers", autoCastGreaterPowers },
             { "openKey", openKey }, { "gamepadKey", gamepadKey }, { "gamepadHoldMs", gamepadHoldMs }, { "tapMs", tapMs },
+            { "optionsKey", optionsKey }, { "optionsGamepadKey", optionsGamepadKey },
+            { "castDebounceMs", castDebounceMs }, { "blockMidair", blockMidair }, { "blockSwimming", blockSwimming },
+            { "blockMounted", blockMounted }, { "blockSitting", blockSitting }, { "blockAttacking", blockAttacking },
+            { "animatedShouts", animatedShouts }, { "restoreVoiceSlot", restoreVoiceSlot },
             { "hudEnabled", hudEnabled }, { "hudX", hudX }, { "hudY", hudY }, { "hudScale", hudScale },
             { "hudOpacity", hudOpacity }, { "hudFadeSec", hudFadeSec }, { "hudShowCooldown", hudShowCooldown },
             { "layoutScope", layoutScope == LayoutScope::kPerSave ? "perSave" : "global" },
@@ -52,6 +56,18 @@ namespace AW
         gamepadKey = j.value("gamepadKey", gamepadKey);
         gamepadHoldMs = std::clamp(j.value("gamepadHoldMs", gamepadHoldMs), 100.0f, 2000.0f);
         tapMs = std::clamp(j.value("tapMs", tapMs), 50.0f, 1000.0f);
+        const auto ok = j.value("optionsKey", optionsKey);
+        optionsKey = (ok < 0x100 && ok != 0x01 && ok != openKey) ? ok : 0;  // 0 = unbound
+        const auto og = j.value("optionsGamepadKey", optionsGamepadKey);
+        optionsGamepadKey = og != gamepadKey ? og : 0;
+        castDebounceMs = std::clamp(j.value("castDebounceMs", castDebounceMs), 0.0f, 3000.0f);
+        blockMidair = j.value("blockMidair", blockMidair);
+        blockSwimming = j.value("blockSwimming", blockSwimming);
+        blockMounted = j.value("blockMounted", blockMounted);
+        blockSitting = j.value("blockSitting", blockSitting);
+        blockAttacking = j.value("blockAttacking", blockAttacking);
+        animatedShouts = j.value("animatedShouts", animatedShouts);
+        restoreVoiceSlot = j.value("restoreVoiceSlot", restoreVoiceSlot);
         hudEnabled = j.value("hudEnabled", hudEnabled);
         hudX = std::clamp(j.value("hudX", hudX), 0.0f, 1.0f);
         hudY = std::clamp(j.value("hudY", hudY), 0.0f, 1.0f);

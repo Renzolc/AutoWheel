@@ -43,7 +43,7 @@ namespace AW::SettingsUI
                     { "excluded", ref && std::ranges::find(lay.excluded, *ref) != lay.excluded.end() },
                 });
             }
-            return { { "settings", Settings::Get().ToJson() }, { "layout", lay.ToJson() }, { "entries", list }, { "version", "0.2.0" } };
+            return { { "settings", Settings::Get().ToJson() }, { "layout", lay.ToJson() }, { "entries", list }, { "version", AW_VERSION_STRING } };
         }
 
         void Push(const nlohmann::json& a_state, const char* a_toast)
@@ -90,11 +90,13 @@ namespace AW::SettingsUI
 
         void OnDefaults(std::string&)
         {
-            const auto scope = Settings::Get().layoutScope;
+            const auto old = Settings::Get();
             Settings::Get() = Settings{};
-            Settings::Get().layoutScope = scope;
+            Settings::Get().layoutScope = old.layoutScope;
+            Settings::Get().optionsKey = old.optionsKey;  // never lock the player out of this menu
+            Settings::Get().optionsGamepadKey = old.optionsGamepadKey;
             Settings::Get().Save();
-            Push(State(), "Settings reset to defaults (layout kept).");
+            Push(State(), "Settings reset to defaults (layout and options-menu key kept).");
         }
 
         void OnClose(std::string&)
@@ -110,26 +112,119 @@ namespace AW::SettingsUI
             float x, y;  // ImVec2 ABI
         };
 
+        std::string KeyName(std::uint32_t a_code)
+        {
+            static const char* names[0x100]{};
+            static bool        init = false;
+            if (!init) {
+                init = true;
+                const char* row1 = "1234567890";
+                static std::string store[0x100];
+                for (int i = 0; i < 10; ++i) store[0x02 + i] = std::string(1, row1[i]);
+                const char* q = "QWERTYUIOP"; for (int i = 0; i < 10; ++i) store[0x10 + i] = std::string(1, q[i]);
+                const char* a = "ASDFGHJKL";  for (int i = 0; i < 9; ++i) store[0x1E + i] = std::string(1, a[i]);
+                const char* z = "ZXCVBNM";    for (int i = 0; i < 7; ++i) store[0x2C + i] = std::string(1, z[i]);
+                for (int i = 0; i < 10; ++i) store[0x3B + i] = "F" + std::to_string(i + 1);
+                store[0x57] = "F11"; store[0x58] = "F12";
+                store[0x0C] = "-"; store[0x0D] = "="; store[0x0E] = "Backspace"; store[0x0F] = "Tab"; store[0x1A] = "["; store[0x1B] = "]";
+                store[0x1C] = "Enter"; store[0x1D] = "Left Ctrl"; store[0x27] = ";"; store[0x28] = "'"; store[0x29] = "`"; store[0x2A] = "Left Shift";
+                store[0x2B] = "\\"; store[0x33] = ","; store[0x34] = "."; store[0x35] = "/"; store[0x36] = "Right Shift"; store[0x37] = "Num *";
+                store[0x38] = "Left Alt"; store[0x39] = "Space"; store[0x3A] = "Caps Lock";
+                const char* np[] = { "Num 7", "Num 8", "Num 9", "Num -", "Num 4", "Num 5", "Num 6", "Num +", "Num 1", "Num 2", "Num 3", "Num 0", "Num ." };
+                for (int i = 0; i < 13; ++i) store[0x47 + i] = np[i];
+                store[0x9C] = "Num Enter"; store[0x9D] = "Right Ctrl"; store[0xB5] = "Num /"; store[0xB8] = "Right Alt"; store[0xC7] = "Home";
+                store[0xC8] = "Up"; store[0xC9] = "Page Up"; store[0xCB] = "Left"; store[0xCD] = "Right"; store[0xCF] = "End"; store[0xD0] = "Down";
+                store[0xD1] = "Page Down"; store[0xD2] = "Insert"; store[0xD3] = "Delete";
+                for (int i = 0; i < 0x100; ++i) names[i] = store[i].empty() ? nullptr : store[i].c_str();
+            }
+            if (a_code == 0) return "Unbound";
+            if (a_code < 0x100 && names[a_code]) return names[a_code];
+            return std::format("Key 0x{:02X}", a_code);
+        }
+
+        std::string PadName(std::uint32_t a_code)
+        {
+            switch (a_code) {
+            case 0: return "Unbound";
+            case 0x0001: return "D-pad up";
+            case 0x0002: return "D-pad down";
+            case 0x0004: return "D-pad left";
+            case 0x0008: return "D-pad right";
+            case 0x0010: return "Start";
+            case 0x0020: return "Back";
+            case 0x0040: return "Left stick click";
+            case 0x0080: return "Right stick click";
+            case 0x0100: return "LB";
+            case 0x0200: return "RB";
+            case 0x1000: return "A";
+            case 0x2000: return "B";
+            case 0x4000: return "X";
+            case 0x8000: return "Y";
+            case 0x0009: return "LT";
+            case 0x000A: return "RT";
+            default: return std::format("Button 0x{:04X}", a_code);
+            }
+        }
+
+        // Minimal SMF page "AutoWheel": shows the options-menu bind and lets the player set it.
         void __stdcall SmfPage()
         {
             using Text_t = void (*)(const char*, const char*);
             using ButtonVec_t = bool (*)(const char*, V2);
+            using SameLine_t = void (*)(float, float);
+            using Sep_t = void (*)();
             static auto mod = GetModuleHandleW(L"SKSEMenuFramework");
             static auto text = mod ? reinterpret_cast<Text_t>(GetProcAddress(mod, "igTextUnformatted")) : nullptr;
             static auto btn = mod ? reinterpret_cast<ButtonVec_t>(GetProcAddress(mod, "igButton")) : nullptr;
-            if (text) {
-                text(g_mod ? "AutoWheel settings open in their own window (mouse)." : "Magelight UI 1.1+ is needed for the AutoWheel settings page.", nullptr);
+            static auto same = mod ? reinterpret_cast<SameLine_t>(GetProcAddress(mod, "igSameLine")) : nullptr;
+            static auto sep = mod ? reinterpret_cast<Sep_t>(GetProcAddress(mod, "igSeparator")) : nullptr;
+            if (!text || !btn) {
+                return;
             }
-            if (g_mod && btn && btn("Open AutoWheel settings", { 0.0f, 0.0f })) {
-                SKSE::GetTaskInterface()->AddTask([]() { Open(); });
+            const auto T = [&](const std::string& a_s) { text(a_s.c_str(), nullptr); };
+            const auto Same = [&]() { if (same) same(0.0f, -1.0f); };
+            auto&      s = Settings::Get();
+
+            T("AutoWheel " AW_VERSION_STRING);
+            T(std::format("Wheel: {} (keyboard), hold {} (gamepad)", KeyName(s.openKey), PadName(s.gamepadKey)));
+            if (sep) sep();
+            T("Open options menu");
+            T(std::format("  Keyboard: {}", KeyName(s.optionsKey)));
+            Same();
+            if (btn("Set key##aw_kb", { 0.0f, 0.0f })) {
+                Wheel::ArmCapture(Wheel::Capture::kKeyboard);
             }
+            Same();
+            if (btn("Clear##aw_kb", { 0.0f, 0.0f })) {
+                s.optionsKey = 0;
+                s.Save();
+            }
+            T(std::format("  Gamepad: {}", PadName(s.optionsGamepadKey)));
+            Same();
+            if (btn("Set button##aw_pad", { 0.0f, 0.0f })) {
+                Wheel::ArmCapture(Wheel::Capture::kGamepad);
+            }
+            Same();
+            if (btn("Clear##aw_pad", { 0.0f, 0.0f })) {
+                s.optionsGamepadKey = 0;
+                s.Save();
+            }
+            const auto cap = Wheel::Capturing();
+            const auto msg = Wheel::LastCaptureMessage();
+            if (cap != Wheel::Capture::kNone || !msg.empty()) {
+                T(msg);
+            }
+            if (sep) sep();
+            T(g_mod ? (g_view ? "Options menu: Magelight UI page (ready)." : "Options menu: Magelight UI page failed to load (see Renzo-AutoWheel.log).") :
+                      "Magelight UI 1.1+ not found: the options menu is unavailable; edit settings.json.");
+            T("Also editable in settings.json: optionsKey (DirectInput scancode), optionsGamepadKey (button mask); 0 = unbound.");
         }
     }
 
     void Open()
     {
         if (!g_mod || !g_view) {
-            RE::SendHUDMessage::ShowHUDMessage("AutoWheel settings need Magelight UI 1.1 or newer", nullptr, true);
+            RE::SendHUDMessage::ShowHUDMessage("AutoWheel options need Magelight UI 1.1+. Use the AutoWheel page in SKSE Menu Framework or settings.json.", nullptr, true);
             return;
         }
         Wheel::Close();
@@ -144,11 +239,11 @@ namespace AW::SettingsUI
 
     void Install()
     {
-        // SMF entry point (no hotkey of our own).
+        // SMF entry: a single page named "AutoWheel" (keybind for the options menu + status).
         if (auto* mod = GetModuleHandleW(L"SKSEMenuFramework")) {
             using Add_t = void (*)(const char*, void(__stdcall*)());
             if (auto add = reinterpret_cast<Add_t>(GetProcAddress(mod, "AddSectionItem"))) {
-                add("Renzo-AutoWheel/Settings", SmfPage);
+                add("AutoWheel", SmfPage);
             }
         }
         if (!g_mod.acquire(kModId, "AutoWheel", 1, 1, 0)) {

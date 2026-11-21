@@ -109,6 +109,12 @@ def main():
     rel = re.compile(r'RELOCATION_ID\(\s*(\d+)\s*,\s*(\d+)\s*\)|REL::ID\(\s*(\d+)\s*\)')
     checked = {}
     for q in used:
+        if q.startswith('ID '):  # explicit transitive / header-inline AE ID: "ID <n> <label>"
+            _, n, *label = q.split()
+            status = 'ok' if int(n) in ids else 'MISSING'
+            print(f'  {" ".join(label)}: AE ID {n} {status}')
+            if int(n) not in ids: errors.append(f'{" ".join(label)}: ID {n} missing from 1.7.104 Address Library')
+            continue
         bodies = function_bodies(root, q)
         found = set()
         for body in bodies:

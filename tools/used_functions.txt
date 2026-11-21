@@ -39,3 +39,23 @@ TESDataHandler::LookupModByName
 TESDataHandler::LookupLoadedModByName
 TESDataHandler::LookupLoadedLightModByName
 TESObjectREFR::Get3D
+Actor::IsInMidair
+Actor::IsInRagdollState
+Actor::IsOnMount
+Actor::IsInKillMove
+ExtraDataList::HasType
+BaseExtraList::HasType
+IAnimationGraphManagerHolder::GetGraphVariableBool
+GameSettingCollection::GetSingleton
+GameSettingCollection::GetSetting
+BSTCaseInsensitiveStringMap::find
+Actor::AsActorState
+Actor::IsAMount
+# Transitive / header-inline IDs (BSFixedString for graph variable names, extra-data read lock)
+ID 68233 BSReadWriteLock::LockForRead
+ID 68234 BSReadWriteLock::LockForWrite
+ID 68239 BSReadWriteLock::UnlockForRead
+ID 68240 BSReadWriteLock::UnlockForWrite
+ID 69192 BSStringPool::GetEntry
+ID 69193 BSStringPool::GetEntry(wide)
+ID 69200 BSStringPool::Entry::release

@@ -49,8 +49,9 @@
     s.addEventListener("change", () => { S()[key] = isNaN(+s.value) || s.value === "" ? s.value : +s.value; touch(); });
     return row(label, help, s);
   }
-  function keyPicker(key, label, help) {
-    const b = el("button", "keycap", DIK_NAME[S()[key]] || ("Key " + S()[key]));
+  const keyText = (v) => v ? (DIK_NAME[v] || ("Key " + v)) : "Unbound";
+  function keyPicker(key, label, help, clearable) {
+    const b = el("button", "keycap", keyText(S()[key]));
     const warn = el("span", "warn");
     const setWarn = () => { warn.textContent = VANILLA.has(S()[key]) ? "Vanilla uses this key" : ""; };
     b.addEventListener("click", () => {
@@ -59,12 +60,20 @@
         e.preventDefault(); e.stopPropagation();
         window.removeEventListener("keydown", onKey, true); b.classList.remove("listening");
         const code = DIK[e.code];
-        if (code && code !== 1) { S()[key] = code; touch(); }
-        b.textContent = DIK_NAME[S()[key]] || ("Key " + S()[key]); setWarn();
+        const other = key === "openKey" ? S().optionsKey : S().openKey;
+        if (code && code !== 1 && code !== other) { S()[key] = code; touch(); }
+        else if (code && code === other) { warn.textContent = "Already used by the other AutoWheel key"; b.textContent = keyText(S()[key]); return; }
+        b.textContent = keyText(S()[key]); setWarn();
       };
       window.addEventListener("keydown", onKey, true);
     });
-    setWarn(); return row(label, help, b, warn);
+    setWarn();
+    if (clearable) {
+      const wrap = el("span"); const c = el("button", "keycap", "Clear"); c.style.minWidth = "0"; c.style.marginLeft = "8px";
+      c.addEventListener("click", () => { S()[key] = 0; b.textContent = keyText(0); setWarn(); touch(); });
+      wrap.append(b, c); return row(label, help, wrap, warn);
+    }
+    return row(label, help, b, warn);
   }
   const group = (t) => el("div", "group", t);
 
@@ -89,14 +98,27 @@
       toggle("hudShowCooldown", "Cooldown sweep", null));
     $("casting-controls").replaceChildren(
       toggle("autoCastGreaterPowers", "Auto-cast greater powers", "Uses the game's own once-a-day list. Off: the wheel equips them to the shout key"),
+      toggle("animatedShouts", "Shout through the shout animation", "The game performs the shout (animation, cooldown). Off: direct cast, as in 0.2.0"),
+      toggle("restoreVoiceSlot", "Restore previous power after a shout", null),
+      group("Safety"),
+      slider("castDebounceMs", "Minimum time between casts", "One AutoWheel cast at a time; one more can wait in line", 0, 1500, 50, (v) => v + " ms"),
+      toggle("blockMidair", "Block while jumping or falling", null),
+      toggle("blockMounted", "Block while mounted", null),
+      toggle("blockSitting", "Block while sitting or using furniture", null),
+      toggle("blockAttacking", "Block during attack, cast or shout animations", null),
+      toggle("blockSwimming", "Block while swimming", null),
       el("p", "hint", "Shouts cast the highest unlocked word and start the normal shout cooldown. Lesser powers and fire-and-forget spells cast at once; concentration spells are equipped."));
     $("input-controls").replaceChildren(
+      group("Wheel"),
       keyPicker("openKey", "Open wheel (keyboard)", "Hold and release to cast, or tap to keep open"),
       choice("gamepadKey", "Open wheel (gamepad)", "Hold to open; a short press keeps its normal action", PAD),
       slider("gamepadHoldMs", "Gamepad hold time", null, 100, 1000, 25, (v) => v + " ms"),
       slider("tapMs", "Keyboard tap threshold", "Shorter presses keep the wheel open", 80, 500, 10, (v) => v + " ms"),
       slider("mouseSensitivity", "Mouse selection sensitivity", null, 0.2, 3, 0.1, (v) => v.toFixed(1) + "x"),
-      toggle("invertMouseY", "Invert mouse Y while picking", null));
+      toggle("invertMouseY", "Invert mouse Y while picking", null),
+      group("Open options menu"),
+      keyPicker("optionsKey", "Open options menu (keyboard)", "Unbound by default", true),
+      choice("optionsGamepadKey", "Open options menu (gamepad)", "Unbound by default", [["Unbound", 0]].concat(PAD.filter(([, v]) => v !== 0x20).map(([t, v]) => [t.replace(" (hold)", ""), v]))));
     $("data-controls").replaceChildren(
       choice("layoutScope", "Layout storage", "Pins and hidden entries: one layout for every save, or one per save", [["Global (all saves)", "global"], ["Per save", "perSave"]]),
       el("p", "hint", "Settings on the other tabs are always global. Switching storage takes effect after Save; the per-save layout is written with your next game save."));
@@ -177,7 +199,10 @@
   $("save").addEventListener("click", () => { if (state) send("aw_save", JSON.stringify({ settings: state.settings, layout: state.layout })); });
   $("defaults").addEventListener("click", () => send("aw_defaults"));
   $("close").addEventListener("click", () => send("aw_close"));
-  window.addEventListener("keydown", (e) => { if (e.key === "Escape" && !document.querySelector(".keycap.listening")) send("aw_close"); });
+  window.addEventListener("keydown", (e) => {
+    if (document.querySelector(".keycap.listening")) return;
+    if (e.key === "Escape" || (state && S().optionsKey && DIK[e.code] === S().optionsKey)) send("aw_close");
+  });
 
   if (host) {
     send("aw_ready");
@@ -185,7 +210,7 @@
     // Browser preview without the game.
     window.AutoWheel.load({ version: "dev", settings: { slots: 12, radius: 230, thickness: 95, openAnimMs: 120, colorByMod: true, mouseSensitivity: 1, invertMouseY: false,
       includeShouts: true, includeGreaterPowers: true, includeLesserPowers: true, includeSpells: false, autoCastGreaterPowers: false, openKey: 47, gamepadKey: 32,
-      gamepadHoldMs: 400, tapMs: 200, hudEnabled: true, hudX: .86, hudY: .82, hudScale: 1, hudOpacity: .9, hudFadeSec: 4, hudShowCooldown: true, layoutScope: "global", magicFilter: "off" },
+      gamepadHoldMs: 400, tapMs: 200, optionsKey: 0, optionsGamepadKey: 0, castDebounceMs: 400, blockMidair: true, blockSwimming: false, blockMounted: true, blockSitting: true, blockAttacking: true, animatedShouts: true, restoreVoiceSlot: true, hudEnabled: true, hudX: .86, hudY: .82, hudScale: 1, hudOpacity: .9, hudFadeSec: 4, hudShowCooldown: true, layoutScope: "global", magicFilter: "off" },
       layout: { pinned: [], excluded: [] },
       entries: [["Unrelenting Force", "Shout", "Skyrim.esm", "#d98c6b"], ["Highborn", "Power", "Skyrim.esm", "#d98c6b"], ["Instinct", "Lesser Power", "Campfire.esm", "#7fc28f"],
         ["Group Summon", "Lesser Power", "Horde.esp", "#8f9be0"]].map(([name, kind, plugin, color], i) => ({ name, kind, plugin, color, id: "00080" + i, pinned: -1, excluded: false })) }, "");

@@ -45,7 +45,7 @@ SKSEPluginLoad(const SKSE::LoadInterface* a_skse)
 {
     InitializeLogging();
     SKSE::Init(a_skse);
-    logger::info("Renzo-AutoWheel 0.2.0 (Address Library, Skyrim 1.7.104)");
+    logger::info("Renzo-AutoWheel " AW_VERSION_STRING " (Address Library, Skyrim 1.7.104)");
     AW::Settings::Get().Load();
     AW::Layouts::LoadGlobal();
     AW::Serialization::Install();

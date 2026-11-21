@@ -4,6 +4,7 @@
 #include "Hud.h"
 #include "Layout.h"
 #include "Settings.h"
+#include "SettingsUI.h"
 #include "SmfBridge.h"
 
 namespace AW::Wheel
@@ -113,6 +114,70 @@ namespace AW::Wheel
             UpdateHover();
         }
 
+        std::atomic<Capture>                  g_capture{ Capture::kNone };
+        std::chrono::steady_clock::time_point g_captureUntil{};
+        std::mutex                            g_captureMsgLock;
+        std::string                           g_captureMsg;
+
+        void SetCaptureMsg(std::string a_msg, bool a_hud)
+        {
+            if (a_hud) {
+                RE::SendHUDMessage::ShowHUDMessage(a_msg.c_str(), nullptr, true);
+            }
+            std::scoped_lock l(g_captureMsgLock);
+            g_captureMsg = std::move(a_msg);
+        }
+
+        // Returns true if the event was used by an armed capture.
+        bool HandleCapture(RE::ButtonEvent* a_btn)
+        {
+            const auto what = g_capture.load();
+            if (what == Capture::kNone) {
+                return false;
+            }
+            if (std::chrono::steady_clock::now() > g_captureUntil) {
+                g_capture = Capture::kNone;
+                SetCaptureMsg("Key capture timed out. Not changed.", false);
+                return false;
+            }
+            if (!a_btn->IsDown()) {
+                return false;
+            }
+            auto&      s = Settings::Get();
+            const auto dev = a_btn->GetDevice();
+            const auto code = a_btn->GetIDCode();
+            if (dev == RE::INPUT_DEVICE::kKeyboard && code == 0x01) {
+                g_capture = Capture::kNone;
+                SetCaptureMsg("Key capture cancelled.", true);
+                return true;
+            }
+            if (what == Capture::kKeyboard && dev == RE::INPUT_DEVICE::kKeyboard) {
+                g_capture = Capture::kNone;
+                if (code == s.openKey || code >= 0x100) {
+                    SetCaptureMsg("That key opens the wheel. Options key not changed.", true);
+                } else {
+                    s.optionsKey = code;
+                    s.Save();
+                    SetCaptureMsg(std::format("Open options menu bound to key code {} (scancode 0x{:02X}).", code, code), true);
+                    logger::info("options key bound to 0x{:02X}", code);
+                }
+                return true;
+            }
+            if (what == Capture::kGamepad && dev == RE::INPUT_DEVICE::kGamepad) {
+                g_capture = Capture::kNone;
+                if (code == s.gamepadKey) {
+                    SetCaptureMsg("That button opens the wheel. Options button not changed.", true);
+                } else {
+                    s.optionsGamepadKey = code;
+                    s.Save();
+                    SetCaptureMsg(std::format("Open options menu bound to gamepad button 0x{:04X}.", code), true);
+                    logger::info("options gamepad button bound to 0x{:04X}", code);
+                }
+                return true;
+            }
+            return false;
+        }
+
         bool __stdcall OnInput(RE::InputEvent* a_event)
         {
             const auto& s = Settings::Get();
@@ -121,6 +186,23 @@ namespace AW::Wheel
                 if (auto* btn = ev->AsButtonEvent()) {
                     const auto dev = btn->GetDevice();
                     const auto code = btn->GetIDCode();
+                    if (HandleCapture(btn)) {
+                        consume = true;
+                        continue;
+                    }
+                    // Open options menu (unbound by default).
+                    const bool optKb = s.optionsKey && dev == RE::INPUT_DEVICE::kKeyboard && code == s.optionsKey;
+                    const bool optPad = s.optionsGamepadKey && dev == RE::INPUT_DEVICE::kGamepad && code == s.optionsGamepadKey;
+                    if ((optKb || optPad) && !g.open) {
+                        if (Caster::GameplayBlocked()) {
+                            continue;
+                        }
+                        consume = true;
+                        if (btn->IsDown()) {
+                            SKSE::GetTaskInterface()->AddTask([]() { SettingsUI::Open(); });
+                        }
+                        continue;
+                    }
                     // Keyboard: hold V and release to cast, or tap V for a sticky wheel.
                     if (dev == RE::INPUT_DEVICE::kKeyboard && code == s.openKey) {
                         if (Caster::GameplayBlocked() && !g.open) {
@@ -295,6 +377,30 @@ namespace AW::Wheel
     }
 
     void Close() { ::AW::Wheel::CloseImpl(false); }
+
+    void ArmCapture(Capture a_what)
+    {
+        g_captureUntil = std::chrono::steady_clock::now() + std::chrono::seconds(15);
+        g_capture = a_what;
+        SetCaptureMsg(a_what == Capture::kKeyboard ? "Close this menu, then press the key you want within 15 s (Esc cancels)." :
+                                                     "Close this menu, then press the gamepad button you want within 15 s.",
+            false);
+    }
+
+    Capture Capturing()
+    {
+        if (g_capture != Capture::kNone && std::chrono::steady_clock::now() > g_captureUntil) {
+            g_capture = Capture::kNone;
+            SetCaptureMsg("Key capture timed out. Not changed.", false);
+        }
+        return g_capture;
+    }
+
+    std::string LastCaptureMessage()
+    {
+        std::scoped_lock l(g_captureMsgLock);
+        return g_captureMsg;
+    }
 
     void Install()
     {

@@ -32,6 +32,19 @@ namespace AW
         std::uint32_t gamepadKey{ 0x0020 };  // XINPUT_GAMEPAD_BACK
         float         gamepadHoldMs{ 400.0f };
         float         tapMs{ 200.0f };
+        // Open the options menu. 0 = unbound (default): the player picks a key on the SMF page or in the menu.
+        std::uint32_t optionsKey{ 0 };         // keyboard scancode
+        std::uint32_t optionsGamepadKey{ 0 };  // gamepad button mask
+
+        // Cast safety (0.2.1): one AutoWheel cast at a time, never in unsafe actor states.
+        float castDebounceMs{ 400.0f };
+        bool  blockMidair{ true };    // jumping / falling
+        bool  blockSwimming{ false };
+        bool  blockMounted{ true };
+        bool  blockSitting{ true };   // sitting, furniture, sleeping
+        bool  blockAttacking{ true }; // attack, cast or shout animation in progress
+        bool  animatedShouts{ true }; // shouts through the engine's shout animation path; false = direct cast (0.2.0 behaviour)
+        bool  restoreVoiceSlot{ true };  // put back the previous power/shout after an animated shout
 
         // HUD widget
         bool  hudEnabled{ true };

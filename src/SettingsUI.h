@@ -2,8 +2,8 @@
 
 namespace AW::SettingsUI
 {
-    // Magelight UI settings page (mouse) opened from a button on AutoWheel's
-    // SKSE Menu Framework page, so no new hotkey is needed.
+    // Magelight UI options page (mouse), opened with the "Open options menu" bind
+    // (unbound by default; set it on the "AutoWheel" SKSE Menu Framework page).
     void Install();
     void Open();
 }
