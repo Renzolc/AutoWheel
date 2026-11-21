@@ -2,22 +2,30 @@
 
 SKSE radial menu for Skyrim SE/AE **1.7.104** that finds every power, lesser power, shout (and optionally spell) the player has, from any mod, and casts it the moment you pick it.
 
-Status: **0.1.0 milestone build, not yet tested in game.**
+Status: **0.2.0 milestone build, not yet tested in game.**
 
 ## What works in this build
 - Detection of powers / lesser powers / shouts / spells from the player's added spells, base actor list and race, rescanned on load, new game and every time the wheel opens (so things learned mid-game appear without a restart).
 - Smart sort: vanilla masters first, then by source plugin, then type, then name. Stable colour per source plugin.
 - Native ring (1–20 slots per page, paging with mouse wheel or LB/RB), drawn through SKSE Menu Framework's HUD layer with an ease-out open animation and a centre panel (name, type, source plugin).
 - Input: **V** hold-and-release to cast, or tap V for a sticky wheel (left click casts, right click/Esc closes); **hold Back** on a gamepad with the right stick to pick, release to cast; a short Back tap still opens the Wait menu. Both keys rebindable in `settings.json`.
-- Casting with no keypress injection: lesser powers and fire-and-forget spells cast through the player's instant caster with magicka cost; shouts cast the highest unlocked word and apply the voice cooldown scaled by `ShoutRecoveryMult`; concentration spells equip; greater powers equip to the voice slot until the engine recharge read is verified.
+- Casting with no keypress injection: lesser powers and fire-and-forget spells cast through the player's instant caster with magicka cost; shouts cast the highest unlocked word and apply the voice cooldown scaled by `ShoutRecoveryMult`; concentration spells equip; greater powers equip to the voice slot by default; with `autoCastGreaterPowers` on they cast directly and use the engine's own once-a-day list (`Actor::IsInCastPowerList` / `AddCastPower`), so the normal 24-hour recharge applies.
 - Never casts while the game is paused or a game menu is open (Skyrim Souls RE safe).
 - Global settings in `Documents/My Games/Skyrim Special Edition/SKSE/Renzo-AutoWheel/settings.json`.
 
+- **Settings page (Magelight UI)**: tabs Wheel (live ring preview), Entries (pin / reorder / hide each detected entry, search), HUD, Casting, Input (key capture for the keyboard key, gamepad button, hold and tap times) and Saves. Opened from AutoWheel's section in SKSE Menu Framework (no extra hotkey). Writes `settings.json` and the layout.
+- **HUD widget**: current shout/power with cooldown sweep and seconds left; position, scale, opacity, fade time configurable.
+- **Layouts**: pins and hidden entries stored either globally (`layout.json`) or per save in the SKSE co-save (`RAWL`/`LAYT`), chosen with `layoutScope`. Form references are stored as plugin name + local ID so load-order changes are safe.
+
 ## Planned (next milestones)
-Magelight UI settings page, Magic menu display filter, per-save co-save data, HUD widget, greater-power recharge, in-game verification.
+Magic menu display filter (scaffold only, scope pending), in-game verification.
 
 ## Requirements
-SKSE 2.3.x for 1.7.104, Address Library for SKSE Plugins (1.7.104), SKSE Menu Framework 3.x. Magelight UI 1.1+ (settings page, next milestone).
+SKSE 2.3.x for 1.7.104, Address Library for SKSE Plugins (1.7.104), SKSE Menu Framework 3.x. Magelight UI 1.1+ with host 0.30.1+ (optional; only the settings page needs it).
+
+## Files
+- `SKSE/Plugins/Renzo-AutoWheel.dll`
+- `Magelight/Renzo-AutoWheel/settings/` (index.html, app.js, style.css)
 
 ## Build (Linux host)
 clang-cl + lld-link + an `xwin` MSVC sysroot + prebuilt vcpkg deps (`x64-windows-clangcl`), see `build.sh`. Then:

@@ -28,3 +28,14 @@ ButtonEvent::IsPressed
 InputEvent::AsButtonEvent
 MagicItem::CalculateCost
 TESNPC::GetRace
+Actor::IsInCastPowerList
+Actor::AddCastPower
+TESDataHandler::GetSingleton
+TESDataHandler::LookupForm
+TESDataHandler::LookupFormID
+TESForm::GetLocalFormID
+TESObjectREFR::Is3DLoaded
+TESDataHandler::LookupModByName
+TESDataHandler::LookupLoadedModByName
+TESDataHandler::LookupLoadedLightModByName
+TESObjectREFR::Get3D

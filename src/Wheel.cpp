@@ -1,6 +1,8 @@
 #include "Wheel.h"
 #include "Caster.h"
 #include "Detection.h"
+#include "Hud.h"
+#include "Layout.h"
 #include "Settings.h"
 #include "SmfBridge.h"
 
@@ -37,7 +39,9 @@ namespace AW::Wheel
             {
                 std::scoped_lock l(g.lock);
                 g.entries = Detector::Get().Snapshot();
+                Layouts::Apply(g.entries);
             }
+            Hud::Poke();
             g.source = a_src;
             g.vx = g.vy = 0.0f;
             g.hovered = -1;
@@ -45,7 +49,7 @@ namespace AW::Wheel
             g.open = true;
         }
 
-        void Close(bool a_cast)
+        void CloseImpl(bool a_cast)
         {
             if (!g.open) {
                 return;
@@ -125,7 +129,7 @@ namespace AW::Wheel
                         consume = true;
                         if (btn->IsDown()) {
                             if (g.open && g.sticky) {
-                                Close(false);
+                                CloseImpl(false);
                             } else if (!g.open) {
                                 Open(Source::kKeyboard);
                             }
@@ -133,7 +137,7 @@ namespace AW::Wheel
                             if (btn->HeldDuration() * 1000.0f < s.tapMs) {
                                 g.sticky = true;
                             } else {
-                                Close(true);
+                                CloseImpl(true);
                             }
                         }
                         continue;
@@ -148,7 +152,7 @@ namespace AW::Wheel
                             Open(Source::kGamepad);
                         } else if (btn->IsUp()) {
                             if (g.open) {
-                                Close(true);
+                                CloseImpl(true);
                             } else if (auto* q = RE::UIMessageQueue::GetSingleton()) {
                                 q->AddMessage(RE::SleepWaitMenu::MENU_NAME, RE::UI_MESSAGE_TYPE::kShow, nullptr);
                             }
@@ -157,11 +161,11 @@ namespace AW::Wheel
                     }
                     if (g.open && btn->IsDown()) {
                         if (dev == RE::INPUT_DEVICE::kMouse && code == 0) {  // left click
-                            Close(true);
+                            CloseImpl(true);
                             consume = true;
                         } else if ((dev == RE::INPUT_DEVICE::kMouse && code == 1) ||
                                    (dev == RE::INPUT_DEVICE::kKeyboard && code == 0x01)) {  // right click / Esc
-                            Close(false);
+                            CloseImpl(false);
                             consume = true;
                         } else if (dev == RE::INPUT_DEVICE::kMouse && (code == 8 || code == 9)) {  // wheel up / down
                             ChangePage(code == 8 ? -1 : 1);
@@ -173,7 +177,7 @@ namespace AW::Wheel
                     }
                 } else if (g.open) {
                     if (auto* mm = ev->AsMouseMoveEvent(); mm && g.source == Source::kKeyboard) {
-                        NudgeSelection(static_cast<float>(mm->mouseInputX), static_cast<float>(mm->mouseInputY), 1.0f / 120.0f);
+                        NudgeSelection(static_cast<float>(mm->mouseInputX), static_cast<float>(mm->mouseInputY) * (s.invertMouseY ? -1.0f : 1.0f), s.mouseSensitivity / 120.0f);
                         consume = true;  // no camera turn while picking
                     } else if (auto* ts = ev->AsThumbstickEvent(); ts && ts->IsRight()) {
                         g.vx = ts->xValue;
@@ -192,7 +196,15 @@ namespace AW::Wheel
             return (a_col & 0x00FFFFFFu) | (a << 24);
         }
 
+        void DrawWheel();
+
         void __stdcall OnHud()
+        {
+            Hud::Draw();
+            DrawWheel();
+        }
+
+        void DrawWheel()
         {
             const auto& s = Settings::Get();
             const float dt = Smf::DeltaTime();
@@ -281,6 +293,8 @@ namespace AW::Wheel
             }
         }
     }
+
+    void Close() { ::AW::Wheel::CloseImpl(false); }
 
     void Install()
     {

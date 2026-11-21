@@ -1,5 +1,9 @@
 #include "Detection.h"
+#include "Layout.h"
+#include "MagicMenuFilter.h"
+#include "Serialization.h"
 #include "Settings.h"
+#include "SettingsUI.h"
 #include "Wheel.h"
 
 namespace
@@ -24,6 +28,8 @@ namespace
         switch (a_msg->type) {
         case SKSE::MessagingInterface::kDataLoaded:
             AW::Wheel::Install();
+            AW::SettingsUI::Install();
+            AW::MagicMenuFilter::Install();
             break;
         case SKSE::MessagingInterface::kPostLoadGame:
         case SKSE::MessagingInterface::kNewGame:
@@ -39,8 +45,10 @@ SKSEPluginLoad(const SKSE::LoadInterface* a_skse)
 {
     InitializeLogging();
     SKSE::Init(a_skse);
-    logger::info("Renzo-AutoWheel 0.1.0 (Address Library, Skyrim 1.7.104)");
+    logger::info("Renzo-AutoWheel 0.2.0 (Address Library, Skyrim 1.7.104)");
     AW::Settings::Get().Load();
+    AW::Layouts::LoadGlobal();
+    AW::Serialization::Install();
     if (auto* messaging = SKSE::GetMessagingInterface()) {
         messaging->RegisterListener(OnMessage);
     }

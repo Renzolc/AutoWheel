@@ -1,4 +1,6 @@
 #include "Caster.h"
+#include "Settings.h"
+#include "Hud.h"
 
 namespace AW::Caster
 {
@@ -96,7 +98,30 @@ namespace AW::Caster
                 // which is what perks, blessings and ShoutProgression-type mods adjust.
                 const float mult = a_player->AsActorValueOwner()->GetActorValue(RE::ActorValue::kShoutRecoveryMult);
                 high->voiceRecoveryTime = var.recoveryTime * (mult > 0.0f ? mult : 1.0f);
+                Hud::NoteShoutCooldown(high->voiceRecoveryTime);
             }
+        }
+    }
+
+    static void UseGreaterPower(RE::PlayerCharacter* a_player, RE::SpellItem* a_spell)
+    {
+        // Always keep the voice slot in sync (that is also the fallback when auto-cast is off).
+        if (auto* eqm = RE::ActorEquipManager::GetSingleton()) {
+            eqm->EquipSpell(a_player, a_spell, a_spell->GetEquipSlot());
+        }
+        if (!Settings::Get().autoCastGreaterPowers) {
+            Notify(std::format("{} ready on the shout key", a_spell->GetName()));
+            return;
+        }
+        // The engine keeps a per-actor "cast power" list: a greater power on it is still
+        // recharging (the vanilla once-a-day rule). Check it, cast, then add it to the list
+        // exactly like a normal voice-key cast does, so the recharge cannot be bypassed.
+        if (a_player->IsInCastPowerList(a_spell)) {
+            Notify(std::format("{} can only be used once a day", a_spell->GetName()));
+            return;
+        }
+        if (CastInstant(a_player, a_spell, false)) {
+            a_player->AddCastPower(a_spell);
         }
     }
 
@@ -110,6 +135,7 @@ namespace AW::Caster
 
     void Use(RE::FormID a_formID, Kind a_kind)
     {
+        Hud::Poke();
         auto* player = RE::PlayerCharacter::GetSingleton();
         auto* form = RE::TESForm::LookupByID(a_formID);
         if (!player || !form || GameplayBlocked() || player->IsDead()) {
@@ -127,13 +153,8 @@ namespace AW::Caster
             }
             break;
         case Kind::kGreaterPower:
-            // Once-a-day recharge must come from the engine; until that read is verified,
-            // equip to the voice slot instead of bypassing the recharge.
             if (auto* sp = form->As<RE::SpellItem>(); sp) {
-                if (auto* eqm = RE::ActorEquipManager::GetSingleton()) {
-                    eqm->EquipSpell(player, sp, sp->GetEquipSlot());
-                    Notify(std::format("{} ready on the shout key", sp->GetName()));
-                }
+                UseGreaterPower(player, sp);
             }
             break;
         case Kind::kSpell:

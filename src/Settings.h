@@ -2,16 +2,21 @@
 
 namespace AW
 {
-    // Global (not per-save) settings. Stored under My Games so in-game changes never
-    // touch the Vortex-managed Data folder.
+    enum class LayoutScope : std::uint8_t { kGlobal, kPerSave };
+    // Scaffold only: which entries the Magic menu display filter hides. Stays kOff until Alex picks a scope.
+    enum class MagicFilterMode : std::uint8_t { kOff, kOnWheel, kAllDetected };
+
+    // Global settings. Stored under My Games so in-game changes never touch the Vortex-managed Data folder.
     struct Settings
     {
         // Ring
         int   slots{ 12 };          // 1..20 entries per ring page
         float radius{ 230.0f };     // outer radius, pixels at 1440p
-        float thickness{ 95.0f };   // ring thickness
-        float openAnimMs{ 120.0f }; // ease-out open animation
+        float thickness{ 95.0f };
+        float openAnimMs{ 120.0f };
         bool  colorByMod{ true };
+        float mouseSensitivity{ 1.0f };
+        bool  invertMouseY{ false };
 
         // Detection
         bool includeShouts{ true };
@@ -19,15 +24,35 @@ namespace AW
         bool includeLesserPowers{ true };
         bool includeSpells{ false };
 
-        // Input (rebindable; Magelight settings page will edit these)
+        // Casting
+        bool autoCastGreaterPowers{ false };  // off until Alex decides; uses the engine's own once-a-day list
+
+        // Input (rebindable from the settings page)
         std::uint32_t openKey{ 0x2F };       // DIK_V
         std::uint32_t gamepadKey{ 0x0020 };  // XINPUT_GAMEPAD_BACK
         float         gamepadHoldMs{ 400.0f };
-        float         tapMs{ 200.0f };       // keyboard: shorter press = sticky open
+        float         tapMs{ 200.0f };
 
-        static Settings& Get();
-        void             Load();
-        void             Save() const;
-        static std::filesystem::path Path();
+        // HUD widget
+        bool  hudEnabled{ true };
+        float hudX{ 0.86f };  // fraction of screen width (widget centre)
+        float hudY{ 0.82f };  // fraction of screen height
+        float hudScale{ 1.0f };
+        float hudOpacity{ 0.9f };
+        float hudFadeSec{ 4.0f };  // 0 = never fade
+        bool  hudShowCooldown{ true };
+
+        // Persistence
+        LayoutScope layoutScope{ LayoutScope::kGlobal };
+
+        // Magic menu filter (scaffold)
+        MagicFilterMode magicFilter{ MagicFilterMode::kOff };
+
+        static Settings&             Get();
+        static std::filesystem::path Dir();
+        void                         Load();
+        void                         Save() const;
+        nlohmann::json               ToJson() const;
+        void                         FromJson(const nlohmann::json& a_j);  // clamps every value
     };
 }
