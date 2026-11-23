@@ -31,7 +31,7 @@ namespace AW
         int  favoritesHand{ 0 };         // weapons / scrolls / favorited spells: 0 right, 1 left, 2 both (spells only)
 
         // Casting
-        bool autoCastGreaterPowers{ false };  // off until Alex decides; uses the engine's own once-a-day list
+        bool autoCastGreaterPowers{ false };  // off by default; uses the engine's own once-a-day list
 
         // Input (rebindable from the settings page)
         std::uint32_t openKey{ 0x2F };       // DIK_V
