@@ -35,7 +35,7 @@ SKSE 2.3.x for 1.7.104, Address Library for SKSE Plugins (1.7.104), SKSE Menu Fr
 - `Magelight/Renzo-AutoWheel/settings/` (index.html, app.js, style.css)
 
 ## Build (Linux host)
-clang-cl + lld-link + an `xwin` MSVC sysroot + prebuilt vcpkg deps (`x64-windows-clangcl`), see `build.sh`. Then:
+clang-cl + lld-link + an `xwin` MSVC sysroot + vcpkg deps (`x64-windows-clangcl`, packages listed in `vcpkg.json`), see `build.sh` (set `COMMONLIB_PATH`, `XWIN_SYSROOT`, `VCPKG_INSTALLED_DIR`, optionally `BUILD_DIR`). On Windows, configure the same `CMakeLists.txt` with MSVC or clang-cl and `-DCOMMONLIB_PATH=external/CommonLibSSE-NG`. Then:
 
 ```
 python3 tools/iddb_check.py build/Renzo-AutoWheel.dll versionlib-1-7-104-0.bin <CommonLibSSE-NG>
@@ -44,4 +44,7 @@ python3 tools/iddb_check.py build/Renzo-AutoWheel.dll versionlib-1-7-104-0.bin <
 The check verifies the Address Library flag and that every AE ID reachable from the CommonLib functions listed in `tools/used_functions.txt` exists in the 1.7.104 Address Library.
 
 ## License
-MIT, see `LICENSE`, `THIRD_PARTY_NOTICES.md` and `CREDITS.md`.
+Copyright (C) 2026 Renzo. GPL-3.0-or-later (AutoWheel is built on CommonLibSSE-NG, GPL-3.0): see `LICENSE` (unmodified GNU GPL v3 text), `COPYRIGHT.md`, `THIRD_PARTY_NOTICES.md` and `CREDITS.md`. Up to 0.2.4's first Nexus upload the project was labelled MIT; from now on the whole project is GPL-3.0-or-later. The only MIT code is the third-party Magelight UI API headers in `thirdparty/` (license in `thirdparty/MagelightUI-LICENSE.txt`).
+
+## Complete source
+The Nexus main download contains the complete corresponding source in `Source/` (with `LICENSE.txt` and `README.txt` at the archive root), and the same tree is the optional file `Renzo-AutoWheel-<version>-source.zip`. Both include the exact CommonLibSSE-NG 16.7.0 source the DLL was built against as `external/CommonLibSSE-NG`; `build.sh` uses it automatically.
