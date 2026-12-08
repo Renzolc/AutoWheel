@@ -1,6 +1,6 @@
-Renzo-AutoWheel (C) 2026 Renzo - GPL-3.0-or-later.
+AutoWheel (C) 2026 Renzo - GPL-3.0-or-later.
 
 Complete corresponding source for this release:
-- the Source/ folder at the root of the main download (Renzo-AutoWheel-<version>.zip), and
-- the optional file "Renzo-AutoWheel-<version>-source.zip" (Nexus Mods, Files tab).
+- the Source/ folder at the root of the main download (AutoWheel-<version>.zip), and
+- the optional file "AutoWheel-<version>-source.zip" (Nexus Mods, Files tab).
 Both include the CommonLibSSE-NG 16.7.0 source the plugin was built against (external/CommonLibSSE-NG).

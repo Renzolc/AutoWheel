@@ -96,7 +96,7 @@ namespace MAGELIGHT_API {
         /// from GetModuleFileNameW). Returns 0 on failure (v4()->GetLastErrorMessage
         /// says why).
         ViewId createView(const char* name, const char* absHtmlPath, Layer layer,
-                          const ViewOpts& opts)  // Renzo-AutoWheel: default argument removed (clang-cl)
+                          const ViewOpts& opts)  // AutoWheel: default argument removed (clang-cl)
         {
             if (!m_v4 || !m_mod) return 0;
             ViewDesc vd{};

@@ -1,6 +1,6 @@
 #!/bin/bash
-# Renzo-AutoWheel build script. Copyright (C) 2026 Renzo. SPDX-License-Identifier: GPL-3.0-or-later
-# Build Renzo-AutoWheel.dll on a Linux host: clang-cl + lld-link + xwin MSVC sysroot,
+# AutoWheel build script. Copyright (C) 2026 Renzo. SPDX-License-Identifier: GPL-3.0-or-later
+# Build AutoWheel.dll on a Linux host: clang-cl + lld-link + xwin MSVC sysroot,
 # prebuilt vcpkg deps (x64-windows-clangcl). Same toolchain family as other Renzo 1.7.104 plugins.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")" && pwd)"
@@ -22,4 +22,4 @@ cmake -S "$ROOT" -B "$BUILD" -G Ninja \
   -DBUILD_TESTS=OFF -DCOMMONLIB_ENABLE_IPO=OFF
 cmake --build "$BUILD" --parallel "${JOBS:-6}"
 echo BUILD_OK
-find "$BUILD" -maxdepth 2 -name 'Renzo-AutoWheel.dll'
+find "$BUILD" -maxdepth 2 -name 'AutoWheel.dll'

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Strict 1.7.104 Address Library check for Renzo-AutoWheel.
+"""Strict 1.7.104 Address Library check for AutoWheel.
 
 1. PE check: SKSEPlugin_Version export, Address Library flag set, no fixed runtime list,
    no legacy SKSEPlugin_Query-only plugin.

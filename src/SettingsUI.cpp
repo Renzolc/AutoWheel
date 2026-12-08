@@ -1,4 +1,4 @@
-// Renzo-AutoWheel - radial quick-cast wheel for Skyrim Special Edition (SKSE plugin, uses CommonLibSSE-NG)
+// AutoWheel - radial quick-cast wheel for Skyrim Special Edition (SKSE plugin, uses CommonLibSSE-NG)
 // Copyright (C) 2026 Renzo
 //
 // This program is free software: you can redistribute it and/or modify
@@ -28,7 +28,7 @@ namespace AW::SettingsUI
 {
     namespace
     {
-        constexpr const char* kModId = "Renzo-AutoWheel";
+        constexpr const char* kModId = "AutoWheel";
         MAGELIGHT_API::MagelightMod g_mod;
         MAGELIGHT_API::ViewId       g_view = 0;
         std::atomic<bool>           g_ready{ false };
@@ -37,7 +37,7 @@ namespace AW::SettingsUI
         {
             wchar_t buf[MAX_PATH]{};
             GetModuleFileNameW(nullptr, buf, MAX_PATH);
-            const auto p = std::filesystem::path(buf).parent_path() / L"Data" / L"Magelight" / L"Renzo-AutoWheel" / L"settings" / L"index.html";
+            const auto p = std::filesystem::path(buf).parent_path() / L"Data" / L"Magelight" / L"AutoWheel" / L"settings" / L"index.html";
             const auto u = p.u8string();
             return std::string(reinterpret_cast<const char*>(u.data()), u.size());
         }
@@ -280,7 +280,7 @@ namespace AW::SettingsUI
                 T(msg);
             }
             if (sep) sep();
-            T(g_mod ? (g_view ? "Options menu: Magelight UI page (ready)." : "Options menu: Magelight UI page failed to load (see Renzo-AutoWheel.log).") :
+            T(g_mod ? (g_view ? "Options menu: Magelight UI page (ready)." : "Options menu: Magelight UI page failed to load (see AutoWheel.log).") :
                       "Magelight UI 1.1+ not found: the options menu is unavailable; edit settings.json.");
             T("Also editable in settings.json: optionsKey (DirectInput scancode), optionsGamepadKey (button mask); 0 = unbound.");
         }

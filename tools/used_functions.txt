@@ -1,4 +1,4 @@
-# Every CommonLibSSE-NG function Renzo-AutoWheel calls that could resolve an Address Library ID.
+# Every CommonLibSSE-NG function AutoWheel calls that could resolve an Address Library ID.
 # Virtual calls (CastSpellImmediate, GetMagicCaster, ModActorValue, GetActorValue, GetSpellType,
 # GetDelivery, GetCastingType, GetEquipSlot, GetCurrentShoutLevel) go through the vtable: no ID.
 PlayerCharacter::GetSingleton

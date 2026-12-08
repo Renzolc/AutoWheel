@@ -1,4 +1,4 @@
-// Renzo-AutoWheel - radial quick-cast wheel for Skyrim Special Edition (SKSE plugin, uses CommonLibSSE-NG)
+// AutoWheel - radial quick-cast wheel for Skyrim Special Edition (SKSE plugin, uses CommonLibSSE-NG)
 // Copyright (C) 2026 Renzo
 //
 // This program is free software: you can redistribute it and/or modify
@@ -32,7 +32,7 @@ namespace
         if (!path) {
             return;
         }
-        *path /= "Renzo-AutoWheel.log";
+        *path /= "AutoWheel.log";
         auto sink = std::make_shared<spdlog::sinks::basic_file_sink_mt>(path->string(), true);
         auto log = std::make_shared<spdlog::logger>("global log", std::move(sink));
         log->set_level(spdlog::level::info);
@@ -63,7 +63,7 @@ SKSEPluginLoad(const SKSE::LoadInterface* a_skse)
 {
     InitializeLogging();
     SKSE::Init(a_skse);
-    logger::info("Renzo-AutoWheel " AW_VERSION_STRING " (Address Library, Skyrim 1.7.104)");
+    logger::info("AutoWheel " AW_VERSION_STRING " (Address Library, Skyrim 1.7.104)");
     AW::Settings::Get().Load();
     AW::Layouts::LoadGlobal();
     AW::Serialization::Install();

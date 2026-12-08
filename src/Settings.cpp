@@ -1,4 +1,4 @@
-// Renzo-AutoWheel - radial quick-cast wheel for Skyrim Special Edition (SKSE plugin, uses CommonLibSSE-NG)
+// AutoWheel - radial quick-cast wheel for Skyrim Special Edition (SKSE plugin, uses CommonLibSSE-NG)
 // Copyright (C) 2026 Renzo
 //
 // This program is free software: you can redistribute it and/or modify
@@ -30,7 +30,23 @@ namespace AW
     {
         auto dir = SKSE::log::log_directory();  // My Games/Skyrim Special Edition/SKSE
         std::filesystem::path p = dir ? *dir : std::filesystem::path("Data/SKSE/Plugins");
-        return p / "Renzo-AutoWheel";
+        const auto cur = p / "AutoWheel";
+        // 0.2.5: the mod was renamed from Renzo-AutoWheel. Move the old settings folder
+        // (settings.json, layout.json, per-save layouts) once, so existing setups carry over.
+        static const bool migrated = [&] {
+            const auto old = p / "Renzo-AutoWheel";
+            std::error_code ec;
+            if (!std::filesystem::exists(cur, ec) && std::filesystem::is_directory(old, ec)) {
+                std::filesystem::rename(old, cur, ec);
+                if (ec) {
+                    ec.clear();
+                    std::filesystem::copy(old, cur, std::filesystem::copy_options::recursive, ec);
+                }
+            }
+            return true;
+        }();
+        (void)migrated;
+        return cur;
     }
 
     nlohmann::json Settings::ToJson() const

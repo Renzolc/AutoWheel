@@ -1,4 +1,4 @@
-Renzo-AutoWheel - radial quick-cast wheel for Skyrim Special Edition / Anniversary Edition (1.7.104)
+AutoWheel - radial quick-cast wheel for Skyrim Special Edition / Anniversary Edition (1.7.104)
 Copyright (C) 2026 Renzo
 
 This program is free software: you can redistribute it and/or modify
@@ -17,8 +17,8 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 LICENSE
   GPL-3.0-or-later. The full, unmodified GNU General Public License v3 text is in
   LICENSE.txt (official page: https://www.gnu.org/licenses/gpl-3.0.html).
-  This covers the SKSE plugin (SKSE/Plugins/Renzo-AutoWheel.dll), its source and the
-  settings page (Magelight/Renzo-AutoWheel/settings/).
+  This covers the SKSE plugin (SKSE/Plugins/AutoWheel.dll), its source and the
+  settings page (Magelight/AutoWheel/settings/).
 
 USES
   - CommonLibSSE-NG 16.7.0 (https://github.com/alandtse/CommonLibSSE-NG), GPL-3.0-or-later
@@ -33,7 +33,7 @@ USES
 SOURCE CODE
   The complete corresponding source of this release is included:
   - in the Source/ folder of the main download, and
-  - in the optional file Renzo-AutoWheel-<version>-source.zip on the mod page's Files tab.
+  - in the optional file AutoWheel-<version>-source.zip on the mod page's Files tab.
   It contains the CMake project (CMakeLists.txt, vcpkg.json manifest, build.sh), src/,
   thirdparty/, the settings page (dist/Magelight/...), the Address Library ID check
   (tools/iddb_check.py, tools/used_functions.txt) and the CommonLibSSE-NG source under
@@ -48,5 +48,23 @@ BUILDING
 
 INSTALLING
   Install the main file with Vortex or Mod Organizer 2 as usual. The game uses
-  SKSE/Plugins/Renzo-AutoWheel.dll and Magelight/Renzo-AutoWheel/settings/.
+  SKSE/Plugins/AutoWheel.dll and Magelight/AutoWheel/settings/.
   LICENSE.txt, README.txt and Source/ are documentation only; the game ignores them.
+
+REQUIREMENTS
+  Required:
+  - SKSE64 (Skyrim Script Extender) 2.3.1+ (for Skyrim 1.7.104)
+  - Address Library for SKSE Plugins (all-in-one AE, includes 1.7.104)
+  - SKSE Menu Framework 3.0+ (draws the wheel and the AutoWheel > Settings page)
+  Optional:
+  - Magelight UI 1.1+ (Magelight host 0.30.1+): full options menu page
+  - SkyUI 5.2+ or a SkyUI-based menu skin: hide wheel entries in the Favorites/Magic menus
+  - Campfire: place favorited tents and kits from the wheel (not a master)
+  No ESP, no masters. DLC: none required (Dawnguard/Dragonborn shouts and powers are picked up if present).
+
+RENAMED IN 0.2.5
+  This mod was called Renzo-AutoWheel up to 0.2.4. 0.2.5 uses SKSE/Plugins/AutoWheel.dll,
+  Magelight/AutoWheel/settings/ and AutoWheel.log. Remove the old Renzo-AutoWheel mod
+  (SKSE/Plugins/Renzo-AutoWheel.dll) when installing 0.2.5 so the wheel does not load twice.
+  Your settings and layouts move automatically on the first launch from
+  My Games/Skyrim Special Edition/SKSE/Renzo-AutoWheel/ to .../SKSE/AutoWheel/.

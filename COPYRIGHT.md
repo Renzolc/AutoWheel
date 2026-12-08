@@ -1,6 +1,6 @@
 # Copyright and license
 
-Renzo-AutoWheel - radial quick-cast wheel for Skyrim Special Edition.
+AutoWheel - radial quick-cast wheel for Skyrim Special Edition.
 Copyright (C) 2026 Renzo
 
 This program is free software: you can redistribute it and/or modify

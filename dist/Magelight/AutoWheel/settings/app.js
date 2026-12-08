@@ -1,4 +1,4 @@
-// AutoWheel settings page. Talks to Renzo-AutoWheel.dll through Magelight UI's
+// AutoWheel settings page. Talks to AutoWheel.dll through Magelight UI's
 // window.magelight.send / the plugin calling window.AutoWheel.load(state, toast).
 (function () {
   "use strict";

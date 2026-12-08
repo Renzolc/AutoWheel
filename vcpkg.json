@@ -1,8 +1,8 @@
 {
   "$schema": "https://raw.githubusercontent.com/microsoft/vcpkg/master/scripts/vcpkg.schema.json",
-  "name": "renzo-autowheel",
-  "version-semver": "0.2.4",
-  "description": "Renzo-AutoWheel SKSE plugin (Skyrim SE/AE 1.7.104). Dependencies are those of CommonLibSSE-NG 16.7.0 (external/CommonLibSSE-NG in the source download).",
+  "name": "autowheel",
+  "version-semver": "0.2.5",
+  "description": "AutoWheel SKSE plugin (Skyrim SE/AE 1.7.104). Dependencies are those of CommonLibSSE-NG 16.7.0 (external/CommonLibSSE-NG in the source download).",
   "license": "GPL-3.0-or-later",
   "supports": "windows & x64",
   "builtin-baseline": "ee12231b20c95013c6638d845d04c91559a1d1ff",
