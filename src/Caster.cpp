@@ -184,6 +184,19 @@ namespace AW::Caster
             return a_player->GetGraphVariableBool(a_var, v) && v;
         }
 
+        bool VoiceBusy(RE::PlayerCharacter* a_player)
+        {
+            if (GraphBool(a_player, "IsShouting")) {
+                return true;
+            }
+            if (auto* caster = a_player->GetMagicCaster(RE::MagicSystem::CastingSource::kOther)) {
+                if (caster->state.get() != RE::MagicCaster::State::kNone) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
         // Why the player cannot cast right now (nullptr = safe). These are the states in which
         // a forced cast fights the behaviour graph / character controller (floating, sliding).
         // a_isCast = false for equip / use actions (items, favorited spells to hand): only the
@@ -216,7 +229,7 @@ namespace AW::Caster
             if (s.blockSitting && st->GetSitSleepState() != RE::SIT_SLEEP_STATE::kNormal) {
                 return "sitting, sleeping or using furniture";
             }
-            if (GraphBool(a_player, "IsShouting")) {
+            if (VoiceBusy(a_player)) {
                 return "already shouting";
             }
             if (s.blockAttacking && (st->actorState1.meleeAttackState != RE::ATTACK_STATE_ENUM::kNone || GraphBool(a_player, "IsAttacking") ||
@@ -239,11 +252,60 @@ namespace AW::Caster
         // How long to hold the shout so the engine charges the wanted word (same rule as the shout key).
         int HoldMsFor(int a_level)
         {
+            const float t1 = GameSettingF("fShoutTime1", 0.2f);
+            const float t2 = GameSettingF("fShoutTime2", 0.9f);
             if (a_level <= 0) {
-                return 60;
+                return std::clamp(static_cast<int>(t1 * 500.0f), 50, 120);
             }
-            const float t = a_level == 1 ? GameSettingF("fShoutTime1", 0.6f) : GameSettingF("fShoutTime2", 1.6f);
-            return std::clamp(static_cast<int>(t * 1000.0f) + 150, 100, 3000);
+            if (a_level == 1) {
+                const float target = (t1 + 0.15f < t2) ? (t1 + 0.15f) : ((t1 + t2) * 0.5f);
+                return std::clamp(static_cast<int>(target * 1000.0f), 100, 3000);
+            }
+            return std::clamp(static_cast<int>(t2 * 1000.0f) + 200, 150, 3000);
+        }
+
+        // Reusable synthetic ButtonEvent for driving Skyrim's own ShoutHandler::ProcessButton.
+        RE::ButtonEvent* ShoutButtonEvent(float a_value, float a_heldSecs)
+        {
+            static RE::ButtonEvent* ev = nullptr;
+            static std::uint32_t    keyCode = 0x2C;  // DIK_Z fallback
+            auto* ue = RE::UserEvents::GetSingleton();
+            if (!ue) {
+                return nullptr;
+            }
+            if (!ev) {
+                if (auto* cm = RE::ControlMap::GetSingleton()) {
+                    const auto mapped = cm->GetMappedKey(ue->shout, RE::INPUT_DEVICE::kKeyboard);
+                    if (mapped != 0xFF && mapped != static_cast<std::uint32_t>(-1)) {
+                        keyCode = mapped;
+                    }
+                }
+                ev = RE::ButtonEvent::Create(RE::INPUT_DEVICE::kKeyboard, ue->shout, keyCode, 0.0f, 0.0f);
+            }
+            if (ev) {
+                // Refresh fields every call in case another input hook modified them in place.
+                ev->SetUserEvent(ue->shout);
+                ev->SetIDCode(keyCode);
+                ev->next = nullptr;
+                ev->GetRuntimeData().value = a_value;
+                ev->GetRuntimeData().heldDownSecs = a_heldSecs;
+            }
+            return ev;
+        }
+
+        bool SendShoutButton(float a_value, float a_heldSecs, bool a_forceRelease = false)
+        {
+            auto* controls = RE::PlayerControls::GetSingleton();
+            auto* handler = controls ? controls->shoutHandler : nullptr;
+            auto* ev = ShoutButtonEvent(a_value, a_heldSecs);
+            if (!handler || !ev) {
+                return false;
+            }
+            if (!a_forceRelease && (!handler->IsInputEventHandlingEnabled() || !handler->CanProcess(ev))) {
+                return false;
+            }
+            handler->ProcessButton(ev, std::addressof(controls->data));
+            return true;
         }
 
         void RestoreVoice(RE::FormID a_prevID, RE::FormID a_shoutID, int a_tries)
@@ -252,7 +314,7 @@ namespace AW::Caster
             if (!player || !a_prevID || a_prevID == a_shoutID) {
                 return;
             }
-            if (GraphBool(player, "IsShouting") && a_tries > 0) {
+            if (VoiceBusy(player) && a_tries > 0) {
                 After(300, [=]() { RestoreVoice(a_prevID, a_shoutID, a_tries - 1); });
                 return;
             }
@@ -272,10 +334,10 @@ namespace AW::Caster
             }
         }
 
-        // Engine shout path: equip to the voice slot and drive the behaviour graph exactly like the
-        // shout key does (shoutStart, hold for the word, shoutRelease). The engine then casts the
-        // variation, applies its own cooldown and plays the animation, so movement shouts such as
-        // Whirlwind Sprint get their animation-driven motion instead of a bare effect.
+        // Engine shout path: equip to the voice slot and feed a synthetic Shout button press/hold/release
+        // directly to PlayerControls::shoutHandler->ProcessButton, the exact path used by Z / RB.
+        // The engine starts the voice MagicCaster, plays the shout animation and words of power,
+        // applies movement-shout motion (e.g. Whirlwind Sprint), and sets the normal cooldown.
         // Returns the ms the shout keeps the lock, or -1 if it did not start.
         int UseShoutAnimated(RE::PlayerCharacter* a_player, RE::TESShout* a_shout, int a_level)
         {
@@ -287,17 +349,21 @@ namespace AW::Caster
             const auto prevID = prevForm ? prevForm->GetFormID() : 0;
             const auto shoutID = a_shout->GetFormID();
             eqm->EquipShout(a_player, a_shout);
-            const int  hold = HoldMsFor(a_level);
-            const auto serial = ++g_lock.shoutSerial;
-            const bool restore = Settings::Get().restoreVoiceSlot;
-            // Start on the next frame so the voice slot change has landed.
-            After(0, [=]() {
+            constexpr int kEquipDelayMs = 60;
+            const int     hold = HoldMsFor(a_level);
+            const auto    serial = ++g_lock.shoutSerial;
+            const bool    restore = Settings::Get().restoreVoiceSlot;
+            // Give the equip a moment to land on selectedPower before pressing Shout.
+            After(kEquipDelayMs, [=]() {
                 auto* p = RE::PlayerCharacter::GetSingleton();
-                if (!p || serial != g_lock.shoutSerial) {
+                if (!p || p->IsDead() || serial != g_lock.shoutSerial || GameplayBlocked()) {
+                    if (restore) {
+                        RestoreVoice(prevID, shoutID, 0);
+                    }
                     return;
                 }
-                if (!p->NotifyAnimationGraph("shoutStart")) {
-                    logger::info("cast: {:08X} shout refused by the animation graph", shoutID);
+                if (!SendShoutButton(1.0f, 0.0f)) {
+                    logger::info("cast: {:08X} shout refused by ShoutHandler", shoutID);
                     Notify("Can't shout right now");
                     g_lock.busyUntil = Clock::now();
                     if (restore) {
@@ -305,24 +371,35 @@ namespace AW::Caster
                     }
                     return;
                 }
+                // Optional mid-hold tick: ShoutHandler retries TryStartShout on IsHeld() if the
+                // very first frame wasn't ready yet.
+                if (hold > 120) {
+                    const int mid = hold / 2;
+                    After(mid, [=]() {
+                        auto* pm = RE::PlayerCharacter::GetSingleton();
+                        if (pm && !pm->IsDead() && serial == g_lock.shoutSerial && !GameplayBlocked()) {
+                            SendShoutButton(1.0f, mid / 1000.0f);
+                        }
+                    });
+                }
                 After(hold, [=]() {
-                    if (auto* p2 = RE::PlayerCharacter::GetSingleton()) {
-                        p2->NotifyAnimationGraph("shoutRelease");
-                        After(500, [=]() {
-                            if (auto* p3 = RE::PlayerCharacter::GetSingleton()) {
-                                auto* pr = p3->GetActorRuntimeData().currentProcess;
-                                if (pr && pr->high && pr->high->voiceRecoveryTime > 0.0f) {
-                                    Hud::NoteShoutCooldown(pr->high->voiceRecoveryTime);
-                                }
+                    // Always send the Up event (with heldDownSecs > 0 so ButtonEvent::IsUp() is true)
+                    // so ShoutHandler never stays stuck in a held state.
+                    SendShoutButton(0.0f, std::max(hold / 1000.0f, 0.05f), true);
+                    After(400, [=]() {
+                        if (auto* p3 = RE::PlayerCharacter::GetSingleton()) {
+                            auto* pr = p3->GetActorRuntimeData().currentProcess;
+                            if (pr && pr->high && pr->high->voiceRecoveryTime > 0.0f) {
+                                Hud::NoteShoutCooldown(pr->high->voiceRecoveryTime);
                             }
-                            if (restore) {
-                                RestoreVoice(prevID, shoutID, 10);
-                            }
-                        });
-                    }
+                        }
+                        if (restore) {
+                            RestoreVoice(prevID, shoutID, 15);
+                        }
+                    });
                 });
             });
-            return hold + 700;
+            return kEquipDelayMs + hold + 700;
         }
 
         const RE::BGSEquipSlot* HandSlot(bool a_left)
@@ -404,7 +481,11 @@ namespace AW::Caster
                 logger::info("cast: {:08X} blocked (menu open or paused)", a_formID);
                 return -1;
             }
-            const bool equipOnly = a_kind == Kind::kItem || (a_favorite && a_kind == Kind::kSpell);
+            const auto& cfg = Settings::Get();
+            const bool  isVoiceKind = a_kind == Kind::kShout || a_kind == Kind::kLesserPower || a_kind == Kind::kGreaterPower;
+            const bool  equipVoiceOnly = cfg.equipOnlyVoice && isVoiceKind;
+            const bool  equipOnly = a_kind == Kind::kItem || (a_favorite && a_kind == Kind::kSpell) || equipVoiceOnly ||
+                                    (a_kind == Kind::kGreaterPower && !cfg.autoCastGreaterPowers);
             if (const char* why = BlockReason(player, !equipOnly)) {
                 logger::info("cast: {} ({:08X}) blocked: {}", form->GetName(), a_formID, why);
                 Notify(std::format("{}: can't cast while {}", form->GetName(), why));
@@ -416,6 +497,14 @@ namespace AW::Caster
                 return UseItem(player, form);
             case Kind::kShout:
                 if (auto* shout = form->As<RE::TESShout>()) {
+                    if (equipVoiceOnly) {
+                        if (auto* eqm = RE::ActorEquipManager::GetSingleton()) {
+                            eqm->EquipShout(player, shout);
+                            Notify(std::format("{} ready on the shout key", shout->GetName()));
+                            return 0;
+                        }
+                        return -1;
+                    }
                     auto* pr = player->GetActorRuntimeData().currentProcess;
                     if (pr && pr->high && pr->high->voiceRecoveryTime > 0.0f) {
                         Notify(std::format("{} is not ready ({:.0f}s)", shout->GetName(), pr->high->voiceRecoveryTime));
@@ -426,7 +515,7 @@ namespace AW::Caster
                         Notify(std::format("No words of {} unlocked", shout->GetName()));
                         return -1;
                     }
-                    if (Settings::Get().animatedShouts) {
+                    if (cfg.animatedShouts) {
                         return UseShoutAnimated(player, shout, level);
                     }
                     return UseShoutDirect(player, shout) ? 0 : -1;
@@ -434,11 +523,27 @@ namespace AW::Caster
                 return -1;
             case Kind::kLesserPower:
                 if (auto* sp = form->As<RE::SpellItem>()) {
+                    if (equipVoiceOnly) {
+                        if (auto* eqm = RE::ActorEquipManager::GetSingleton()) {
+                            eqm->EquipSpell(player, sp, sp->GetEquipSlot());
+                            Notify(std::format("{} ready on the shout key", sp->GetName()));
+                            return 0;
+                        }
+                        return -1;
+                    }
                     return CastInstant(player, sp, true) ? 0 : -1;
                 }
                 return -1;
             case Kind::kGreaterPower:
                 if (auto* sp = form->As<RE::SpellItem>()) {
+                    if (equipVoiceOnly) {
+                        if (auto* eqm = RE::ActorEquipManager::GetSingleton()) {
+                            eqm->EquipSpell(player, sp, sp->GetEquipSlot());
+                            Notify(std::format("{} ready on the shout key", sp->GetName()));
+                            return 0;
+                        }
+                        return -1;
+                    }
                     return UseGreaterPower(player, sp) ? 0 : -1;
                 }
                 return -1;

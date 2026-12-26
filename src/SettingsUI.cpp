@@ -261,6 +261,7 @@ namespace AW::SettingsUI
             Box("Colour by source mod##aw_col", s.colorByMod, false);
             if (sep) sep();
             T("Casting");
+            Box("Equip shouts and powers only (don't auto-cast)##aw_eqv", s.equipOnlyVoice, false);
             Box("Auto-cast greater powers (once a day)##aw_agp", s.autoCastGreaterPowers, false);
             Box("Shout through the shout animation##aw_anim", s.animatedShouts, false);
             Box("Restore previous power after a shout##aw_rv", s.restoreVoiceSlot, false);

@@ -2,7 +2,7 @@
 
 SKSE radial menu for Skyrim SE/AE **1.7.104** that finds every power, lesser power, shout (and optionally spell) the player has, from any mod, and casts it the moment you pick it.
 
-Status: **0.2.5** (renamed from Renzo-AutoWheel; settings and layouts move automatically from `SKSE/Renzo-AutoWheel/` to `SKSE/AutoWheel/` on first launch)
+Status: **0.2.6** (renamed from Renzo-AutoWheel; settings and layouts move automatically from `SKSE/Renzo-AutoWheel/` to `SKSE/AutoWheel/` on first launch)
 
 ## What works in this build
 - Detection of powers / lesser powers / shouts / spells from the player's added spells, base actor list and race, rescanned on load, new game and every time the wheel opens (so things learned mid-game appear without a restart).

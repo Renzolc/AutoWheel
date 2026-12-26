@@ -107,6 +107,7 @@
       slider("hudFadeSec", "Fade after", "0 keeps it on screen", 0, 30, 1, (v) => v ? v + " s" : "never"),
       toggle("hudShowCooldown", "Cooldown sweep", null));
     $("casting-controls").replaceChildren(
+      toggle("equipOnlyVoice", "Equip shouts and powers only (don't auto-cast)", "Selecting a shout or power equips it to the shout key instead of casting it immediately"),
       toggle("autoCastGreaterPowers", "Auto-cast greater powers", "Uses the game's own once-a-day list. Off: the wheel equips them to the shout key"),
       toggle("animatedShouts", "Shout through the shout animation", "The game performs the shout (animation, cooldown). Off: direct cast, as in 0.2.0"),
       toggle("restoreVoiceSlot", "Restore previous power after a shout", null),
@@ -219,7 +220,7 @@
   } else {
     // Browser preview without the game.
     window.AutoWheel.load({ version: "dev", settings: { slots: 12, radius: 230, thickness: 95, openAnimMs: 120, colorByMod: true, mouseSensitivity: 1, invertMouseY: false,
-      includeShouts: true, includeGreaterPowers: true, includeLesserPowers: true, includeSpells: false, autoCastGreaterPowers: false, openKey: 47, gamepadKey: 32,
+      includeShouts: true, includeGreaterPowers: true, includeLesserPowers: true, includeSpells: false, equipOnlyVoice: false, autoCastGreaterPowers: false, openKey: 47, gamepadKey: 32,
       gamepadHoldMs: 400, tapMs: 200, optionsKey: 0, optionsGamepadKey: 0, castDebounceMs: 400, blockMidair: true, blockSwimming: false, blockMounted: true, blockSitting: true, blockAttacking: true, animatedShouts: true, restoreVoiceSlot: true, includeFavorites: false, favoritesMagic: true, favoritesItems: true, favoritesDedupe: true, favoritesFirst: true, favoritesHand: 0, hudEnabled: true, hudX: .86, hudY: .82, hudScale: 1, hudOpacity: .9, hudFadeSec: 4, hudShowCooldown: true, layoutScope: "global", hideInFavorites: true, hideInMagic: true },
       layout: { pinned: [], excluded: [] },
       entries: [["Unrelenting Force", "Shout", "Skyrim.esm", "#d98c6b"], ["Highborn", "Power", "Skyrim.esm", "#d98c6b"], ["Instinct", "Lesser Power", "Campfire.esm", "#7fc28f"],

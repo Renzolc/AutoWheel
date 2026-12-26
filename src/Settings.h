@@ -49,6 +49,7 @@ namespace AW
         int  favoritesHand{ 0 };         // weapons / scrolls / favorited spells: 0 right, 1 left, 2 both (spells only)
 
         // Casting
+        bool equipOnlyVoice{ false };         // off by default; true = equip shouts/powers to the shout key without auto-casting
         bool autoCastGreaterPowers{ false };  // off by default; uses the engine's own once-a-day list
 
         // Input (rebindable from the settings page)

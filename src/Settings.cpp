@@ -56,7 +56,7 @@ namespace AW
             { "colorByMod", colorByMod }, { "mouseSensitivity", mouseSensitivity }, { "invertMouseY", invertMouseY },
             { "includeShouts", includeShouts }, { "includeGreaterPowers", includeGreaterPowers },
             { "includeLesserPowers", includeLesserPowers }, { "includeSpells", includeSpells },
-            { "autoCastGreaterPowers", autoCastGreaterPowers },
+            { "equipOnlyVoice", equipOnlyVoice }, { "autoCastGreaterPowers", autoCastGreaterPowers },
             { "includeFavorites", includeFavorites }, { "favoritesMagic", favoritesMagic }, { "favoritesItems", favoritesItems },
             { "favoritesDedupe", favoritesDedupe }, { "favoritesFirst", favoritesFirst }, { "favoritesHand", favoritesHand },
             { "openKey", openKey }, { "gamepadKey", gamepadKey }, { "gamepadHoldMs", gamepadHoldMs }, { "tapMs", tapMs },
@@ -84,6 +84,7 @@ namespace AW
         includeGreaterPowers = j.value("includeGreaterPowers", includeGreaterPowers);
         includeLesserPowers = j.value("includeLesserPowers", includeLesserPowers);
         includeSpells = j.value("includeSpells", includeSpells);
+        equipOnlyVoice = j.value("equipOnlyVoice", equipOnlyVoice);
         autoCastGreaterPowers = j.value("autoCastGreaterPowers", autoCastGreaterPowers);
         includeFavorites = j.value("includeFavorites", includeFavorites);
         favoritesMagic = j.value("favoritesMagic", favoritesMagic);
